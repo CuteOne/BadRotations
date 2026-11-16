@@ -218,7 +218,11 @@ br.api.build.buffs = function(buff, k, v)
             v = br.functions.aura:getLustID()
             if v == 0 then return 0 end
         end
-        return br.functions.aura:getBuffStacks(thisUnit, v, sourceUnit)
+        -- A buff that's on but doesn't stack reports 0 applications: count it as 1, as debuff.<spell>.stack does
+        -- (buff.x.stack() > 0 was false while the buff was up)
+        local stacks = br.functions.aura:getBuffStacks(thisUnit, v, sourceUnit)
+        if stacks == 0 and br.functions.aura:UnitBuffID(thisUnit, v, sourceUnit) ~= nil then return 1 end
+        return stacks
     end
 
     --- Get the maximum stack count of a buff.
