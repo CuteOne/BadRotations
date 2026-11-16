@@ -210,8 +210,11 @@ function br.ui:createConfigWindow()
         section = br.ui:section("Debug Options", { window = br.ui.window.config })
         br.ui:checkbox(section, "Write Log Files", { checked = true,
             tip = "Keeps a record of what BadRotations did in BadRotations\\Logs, so a problem can be looked into later. The files stay on this computer: nothing is sent anywhere. Players' names are left out (see Logs\\README.md). Untick to write no log files." })
-        br.ui.rotationLog = br.ui:checkbox(section, "Rotation Log", { tip = "Shows what the rotation cast, from where in the profile, and what the game answered (also in Rotation.log).",
+        local rotationLog = br.ui:checkbox(section, "Rotation Log", { tip = "Shows what the rotation cast, from where in the profile, and what the game answered (also in Rotation.log).",
             onChange = function(checked) br.ui:showRotationLog(checked) end })
+        -- the real checkbox only: the frameless pass that registers options (br.ui.recording) hands out a stand-in,
+        -- and closing the Rotation Log window then unticked that, not the box on the page
+        if not br.ui.recording then br.ui.rotationLog = rotationLog end
         br.ui:dropdown(section, "Addon Debug Messages", { choices = { "System Only", "Profile Only", "All" }, value = "All", checked = true,
             tip = "Debug lines in chat, and whose: your profile's (ui.debug, \"Casting ...\"), BR's (the Debug Level's), or all. Untick for none." })
         br.ui:checkbox(section, "Target Validation Debug", { tip = "Check this to display current target's validation." })
