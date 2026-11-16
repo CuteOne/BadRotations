@@ -1095,11 +1095,13 @@ local function rangeState(unit)
         math.floor(br.functions.misc:getHomeLatency() * 1000 + 0.5))
 end
 local sentRange -- { guid, at, state }: the last send at a unit other than the player
+local noteBehindSend -- below, with the behind refusal lines
 
 function br.debug.cast:noteSend(spellID, thisUnit)
     local now = br.game.GetTime()
     if thisUnit ~= nil and thisUnit ~= "player" and br.game.UnitExists(thisUnit) then
         sentRange = { guid = br.game.UnitGUID(thisUnit), at = now, state = rangeState(thisUnit) }
+        noteBehindSend(spellID, thisUnit)
     end
     local behind, remain = currentCast(now)
     previousSend = lastSend
@@ -1251,9 +1253,9 @@ end
 -- refused 6 times with the mob at 0.0 yd, both facing each other, while BR's check said behind).
 -- What BR's behind check saw at that moment: how far the player stands off the unit's facing,
 -- the centre and edge distances, and whether the unlocker's facing check decided.
-function br.debug.cast:noteNotBehind(spellID, guid)
-    local unit = guid and br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid)
-    if unit == nil then return end
+-- What BR's behind check sees of unit: its verdict, then how far the player stands off the unit's facing, the centre
+-- and edge distances, and whether the unlocker's facing check decided
+local function behindDetail(unit)
     local unitFns = br.functions.unit
     local facing = unitFns:getFacing(unit, "player")
     local angle, centres = unitFns:getFacingAngle(unit, "player")
@@ -1271,16 +1273,55 @@ function br.debug.cast:noteNotBehind(spellID, guid)
     local yourAngle = unitFns:getFacingAngle("player", unit, true)
     local speed = br.game.GetUnitSpeed and br.game.GetUnitSpeed(unit)
     local function degrees(a) return a and ("%d°"):format(plainNumber(a)) or "?" end
-    castWrite(("NOT BEHIND %s → %s: BR's check said %s | its target %s, unit flags %s | you stand %s off its facing (%s), centres %s apart, edge %.1fyd | it moving %s yd/s%s | it is %s off your facing"):format(
-        printable(br.functions.spell:getName(spellID)), unitName(unit),
-        facing == false and "behind" or facing == true and "in front" or "unknown",
+    return facing == false and "behind" or facing == true and "in front" or "unknown",
+        ("its target %s, unit flags %s | you stand %s off its facing (%s), centres %s apart, edge %.1fyd | it moving %s yd/s%s | it is %s off your facing"):format(
         targetsYou and "you" or (victim == nil and "none" or "not you"),
         type(flags) == "number" and ("0x%08X"):format(plainNumber(flags)) or "?",
         degrees(angle), fromTarget and "towards its target" or "as the client has it", centres and ("%.2fyd"):format(plainNumber(centres)) or "?",
         plainNumber(br.functions.range:getEdgeDistance("player", unit) or 0),
         speed and ("%.1f"):format(plainNumber(speed)) or "?",
         clientAngle and (", the client's facing puts you %s off"):format(degrees(clientAngle)) or "",
-        degrees(yourAngle)))
+        degrees(yourAngle))
+end
+
+-- Spells the game has refused with "You must be behind your target": the ones that need you behind (learned from
+-- the game, no list). behindSent: the last send of one at a moving unit, with what BR saw then
+local behindSpells, behindSent = {}, nil
+
+-- A send of a behind-only spell at a moving unit (called from noteSend): kept so the landed or refused line can say
+-- what BR saw at the send. 2026-11-16: every "not behind" refusal was on a walking mob, at 89-149° off its facing
+-- as the client had it; the landed sends on moving mobs give the other side, to find where the server's line is.
+function noteBehindSend(spellID, thisUnit)
+    if not behindSpells[spellID] or (br.game.GetUnitSpeed(thisUnit) or 0) <= 0 then return end
+    local _, detail = behindDetail(thisUnit)
+    behindSent = { spellID = spellID, guid = br.game.UnitGUID(thisUnit), at = br.game.GetTime(), detail = detail }
+end
+
+-- The last behind-only send landed: its at-send line (BEHIND LANDED), for a send within the last 1.5 s
+function br.debug.cast:noteBehindLanded(spellID)
+    local sent = behindSent
+    if not (sent and sent.spellID == spellID and br.game.GetTime() - sent.at <= 1.5) then return end
+    behindSent = nil
+    local unit = br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(sent.guid)
+    castWrite(("BEHIND LANDED %s → %s, at the send (%.2fs before): %s"):format(printable(br.functions.spell:getName(spellID)),
+        unit and unitName(unit) or "?", br.game.GetTime() - sent.at, sent.detail))
+end
+br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SUCCEEDED" }, function(_, _, _, spellID) br.debug.cast:noteBehindLanded(spellID) end)
+
+-- The game refused a BR cast with "You must be behind your target" (2026-10-19, TBC Anniversary: Shred
+-- refused 6 times with the mob at 0.0 yd, both facing each other, while BR's check said behind).
+-- What BR's behind check saw at that moment, and at the send when it was a moving unit (noteBehindSend).
+function br.debug.cast:noteNotBehind(spellID, guid)
+    behindSpells[spellID] = true
+    local sent = behindSent
+    behindSent = nil
+    local unit = guid and br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid)
+    if unit == nil then return end
+    local verdict, detail = behindDetail(unit)
+    castWrite(("NOT BEHIND %s → %s: BR's check said %s | %s%s"):format(
+        printable(br.functions.spell:getName(spellID)), unitName(unit), verdict, detail,
+        (sent and sent.spellID == spellID and sent.guid == guid)
+            and (" || at the send (%.2fs before): %s"):format(br.game.GetTime() - sent.at, sent.detail) or ""))
 end
 
 -- The game refused a BR cast with "Spell is not ready yet" (2026-10-31, TBC: Searing Totem sent about

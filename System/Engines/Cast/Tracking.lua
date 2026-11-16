@@ -112,7 +112,9 @@ end
 -- "Not behind" holds only while the things that decide it stay as they were at the refusal: where
 -- you and the unit stand and face, who it targets, and its unit flags (a stun or a fear). Moving
 -- half a yard or turning 10 degrees, on either side, asks the behind check again, so stepping
--- behind the unit right after a refusal doesn't wait out the block.
+-- behind the unit right after a refusal doesn't wait out the block. Not within a round trip of the
+-- refusal, though: running in at Prowl speed moves half a yard every tick, and Ravage went out three
+-- times in 0.3 s onto a walking mob (2026-11-16), each refused.
 local BEHIND_MOVE, BEHIND_TURN = 0.5, math.rad(10)
 
 local function behindState(thisUnit)
@@ -125,6 +127,7 @@ local function behindState(thisUnit)
 		ux = ux or 0, uy = uy or 0, uf = unitFns:GetObjectFacing(thisUnit) or 0,
 		victim = victim and br.game.UnitGUID(victim),
 		flags = br.game.UnitFlags and br.game.UnitFlags(thisUnit),
+		at = br.game.GetTime(),
 	}
 end
 
@@ -136,6 +139,7 @@ end
 local function behindChanged(guid, thisUnit)
 	local was = behindAtRefusal[guid]
 	if was == nil then return false end
+	if br.game.GetTime() - was.at < br.functions.misc:getRoundTripHold() then return false end
 	local now = behindState(thisUnit)
 	return (now.px - was.px) ^ 2 + (now.py - was.py) ^ 2 >= BEHIND_MOVE ^ 2
 		or (now.ux - was.ux) ^ 2 + (now.uy - was.uy) ^ 2 >= BEHIND_MOVE ^ 2
