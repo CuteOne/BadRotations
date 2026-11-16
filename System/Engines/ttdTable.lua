@@ -171,7 +171,9 @@ function br.engines.ttdTable:getTTD(unit, hp)
 	if br.functions.misc:getOptionCheck("Enhanced Time to Die") then
 		local record = object and br.engines.enemiesEngine.records[object]
 		if record ~= nil then
-			record:unitTtd(hp)
+			-- (also a health sample); a percent asked for: the time to it (record.ttd is to 0% or the unit's rule)
+			local toPercent = record:unitTtd(hp)
+			if hp ~= nil then return toPercent end
 			-- Un-computed .ttd (nil) means "unknown", not "dying now" — return
 			-- TTD_NEVER so `ttd < N` checks don't misfire. unitTtd no longer
 			-- returns negatives (0 = dead/now, positive = estimate, 999 = unknown).
