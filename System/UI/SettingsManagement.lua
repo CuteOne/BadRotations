@@ -223,7 +223,6 @@ function settingsManagement:defaultSettings()
 		br.data.settings.buttonSize = 32
 		br.data.settings.font = "Fonts/arialn.ttf"
 		br.data.settings.fontsize = 16
-		br.data.settings.wiped = true
 	end
 	-- Define Minimap Button if no settings exist
 	if (br.data.settings and br.data.settings.minimapButton == nil) then
@@ -519,7 +518,6 @@ function settingsManagement:cleanSettings()
 			if #removedItems > 0 then
 				br.log:say("Settings", "Clean-up removed " .. #removedItems .. " duplicate/orphaned setting(s)")
 				-- Save immediately so cleaned settings persist
-				br.data.collectGarbage = false -- Prevent re-running cleanup
 				settingsManagement:saveSettings()
 			end
 			-- The option windows were built with the defaults: the caller rebuilds them
@@ -612,7 +610,7 @@ local function splitLegacyGeneral(slot)
 	return copy
 end
 -- Global UI values kept in br.data.settings (saved with the character's Bot Options)
-local GLOBAL_UI_KEYS = { "font", "fontsize", "buttonSize", "wiped", "mainButton", "minimapButton" }
+local GLOBAL_UI_KEYS = { "font", "fontsize", "buttonSize", "mainButton", "minimapButton" }
 -- Per-spec window layout tables in br.data.settings[spec] (saved with the character's Bot Options)
 local WINDOW_KEYS = { "config", "profile", "debug" }
 -- Per-spec keys that belong to the selection / profile rather than to a page
@@ -1133,8 +1131,6 @@ br.lifecycle:onLogout(20, "settings", function()
 	if not br.bootstrap:canSave() then return end
 	br.ui:saveWindowPosition()
 	settingsManagement:cleanSettings()
-	local profile = br.data.settings[br.loader.selectedSpec] and br.data.settings[br.loader.selectedSpec][br.loader.selectedProfile]
-	if profile and profile["PageList"] then br.game.wipe(profile["PageList"]) end
 	if br.functions.misc:getOptionCheck("Reset Options") then
 		settingsManagement:saveSettings(true) -- "Reset Options": the defaults are saved instead
 	else

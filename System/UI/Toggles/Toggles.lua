@@ -70,10 +70,7 @@ function toggles:TogglesFrame()
 		saved["Power"] = turnOn and 1 or 0
 		br.log.session:toggleChanged("Power", saved["Power"])
 		-- on/off switch
-		if specSettings["Start/Stop BadRotationsCheck"] ~= saved["Power"] then
-			specSettings["Start/Stop BadRotationsCheck"] = saved["Power"]
-			br.ui.chatOverlay:Show(turnOn and "|cFF00FF00-= BadRotations On =-" or "|cFFFF0000-= BadRotations Off =-")
-		end
+		br.ui.chatOverlay:Show(turnOn and "|cFF00FF00-= BadRotations On =-" or "|cFFFF0000-= BadRotations Off =-")
 		mainButton:SetNormalTexture(turnOn and toggles.backIconOn or toggles.backIconOff)
 		glow.texture:SetTexture(turnOn and toggles.genericIconOn or toggles.genericIconOff)
 		if br.game.GameTooltip:IsOwned(mainButton) then mainTip() end
@@ -107,7 +104,6 @@ function toggles:TogglesFrame()
 	local saved = specToggles()
 	if saved ~= nil then
 		saved["Power"] = saved["Power"] == 0 and 0 or 1
-		mainText:SetText(saved["Power"] == 1 and "On" or "Off")
 	end
 	mainButton:SetNormalTexture(isPowerOn() and toggles.backIconOn or toggles.backIconOff)
 	glow.texture:SetTexture(isPowerOn() and toggles.genericIconOn or toggles.genericIconOff)

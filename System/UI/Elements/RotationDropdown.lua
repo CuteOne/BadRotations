@@ -9,30 +9,14 @@ function br.ui:createRotationDropdown(parent, itemlist, tooltip)
 
     newDropdown:SetList(itemlist)
 
-    -- Set selected profile to 1 if not found
-    -- br:loadLastProfileTracker()
-    if br.data.settings[br.loader.selectedSpec][text .. "Drop"] == nil then
-        br.data.settings[br.loader.selectedSpec][text .. "Drop"] = 1
-    elseif br.data.settings[br.loader.selectedSpec][text .. "Drop"] > #itemlist then
-        --[[ Rest the profile which is no longer found
-             If someone adds a profile then the old options from profile befopre would be loaded
-        --]]
-        local notFoundProfile = br.data.settings[br.loader.selectedSpec][text .. "Drop"]
-        br.data.settings[br.loader.selectedSpec][notFoundProfile] = {}
-
-        br.data.settings[br.loader.selectedSpec][text .. "Drop"] = 1
-        br.log:warning("Selected profile not found, falling back to profile 1.")
-    end
-
-    -- if br.data.tracker ~= nil and br.data.tracker.lastProfile ~= nil then br.data.settings[br.loader.selectedSpec][text.."Drop"] = br.data.tracker.lastProfile end
+    -- The selected profile (settingsManagement:loadSelection sets a valid one); the first when it isn't
+    local drop = br.data.settings[br.loader.selectedSpec][text .. "Drop"]
+    if drop == nil or drop > #itemlist then br.data.settings[br.loader.selectedSpec][text .. "Drop"] = 1 end
     -- Set Values
     local value = br.data.settings[br.loader.selectedSpec][text .. "Drop"]
     br.loader.selectedProfile = value
     br.loader.selectedProfileName = itemlist[value]
-    br.loader.settingsFile = itemlist[value] .. ".lua"
     newDropdown:SetValue(value)
-    -- br.ui:loadWindowPositions("config")
-    -- br.ui:loadWindowPositions("profile")
 
     newDropdown:SetEventListener(
         "OnValueChanged",
@@ -44,7 +28,6 @@ function br.ui:createRotationDropdown(parent, itemlist, tooltip)
                 br.ui.settingsManagement:saveIfLoaded(true)
                 br.data.settings[br.loader.selectedSpec][text .. "Drop"] = key
                 br.data.settings[br.loader.selectedSpec][text .. "DropValue"] = value
-                br.data.lastProfile = key
                 br.loader.selectedProfile = key
                 br.loader.selectedProfileName = value
                 br.ui.settingsManagement:saveSelection()

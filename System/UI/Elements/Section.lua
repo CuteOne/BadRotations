@@ -6,11 +6,7 @@ function br.ui:createSection(parent, sectionName, tooltip)
     newSection:SetParentObject(parent)
     newSection:ClearAllPoints()
     -- Calculate Position
-    if #parent.children == nil then
-        newSection.settings.position = 1
-    else
-        newSection.settings.position = #parent.children + 1
-    end
+    newSection.settings.position = #parent.children + 1
     newSection.settings.sectionName = sectionName
     -- Storage key for this section's options. Bot Options and Base Options sections are prefixed
     -- so their pages can't collide with a rotation's own pages (and are saved to their own files).

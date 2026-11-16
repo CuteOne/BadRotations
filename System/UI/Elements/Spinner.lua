@@ -84,10 +84,6 @@ function br.ui:createDoubleSpinner(parent, text, spinner1, spinner2, hideCheckbo
     return first, second, checkBox
 end
 
-function br.ui:createSpinnerWithout(parent, text, number, min, max, step, tooltip, tooltipSpin)
-    return br.ui:createSpinner(parent, text, number, min, max, step, tooltip, tooltipSpin, true)
-end
-
 ---@class br.ui.SpinnerOptions
 ---@field value? number Starting value for new settings (min)
 ---@field min? number Lowest value (0)

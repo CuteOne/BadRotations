@@ -83,6 +83,3 @@ function br.ui:createScrollingEditBox(parent, text, content, tooltip, width, hei
     return input, checkBox
 end
 
-function br.ui:createScrollingEditBoxWithout(parent, text, content, tooltip, width, height)
-    return br.ui:createScrollingEditBox(parent, text, content, tooltip, width, height, true)
-end

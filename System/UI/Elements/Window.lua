@@ -88,37 +88,6 @@ function br.ui:createWindow(name, width, height, title, color, messageWindow)
     return scrollFrame
 end
 
--- Load saved position
-function br.ui:loadWindowPositions(thisWindow)
-    local scrollFrame = br.ui.window[thisWindow]
-    if scrollFrame == nil then
-        return
-    end
-    if br.data.settings[br.loader.selectedSpec] == nil then
-        br.data.settings[br.loader.selectedSpec] = {}
-    end
-    if br.data.settings[br.loader.selectedSpec][thisWindow] == nil then
-        br.data.settings[br.loader.selectedSpec][thisWindow] = {}
-    end
-    local windows = br.data.settings[br.loader.selectedSpec][thisWindow]
-    if windows["point"] ~= nil then
-        local point, relativeTo = windows["point"], windows["relativeTo"]
-        local relativePoint = windows["relativePoint"]
-        local xOfs, yOfs = windows["xOfs"], windows["yOfs"]
-        scrollFrame.parent:SetPoint(point, relativeTo, relativePoint, xOfs, yOfs)
-    end
-    if windows["point2"] ~= nil then
-        local point, relativeTo = windows["point2"], windows["relativeTo2"]
-        local relativePoint = windows["relativePoint2"]
-        local xOfs, yOfs = windows["xOfs2"], windows["yOfs2"]
-        scrollFrame.parent:SetPoint(point, relativeTo, relativePoint, xOfs, yOfs)
-    end
-    if windows["width"] and windows["height"] then
-        scrollFrame.parent:SetWidth(windows["width"])
-        scrollFrame.parent:SetHeight(windows["height"])
-    end
-end
-
 function br.ui:checkWindowStatus(windowName)
     if br.data.settings[br.loader.selectedSpec][windowName] == nil then
         br.data.settings[br.loader.selectedSpec][windowName] = {}

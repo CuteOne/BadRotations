@@ -13,7 +13,6 @@ br.loader.selectedSpec = "None"
 br.loader.selectedSpecID = 0
 br.loader.selectedProfile = 1
 br.loader.selectedProfileName = "None"
-br.loader.settingsFile = "None.lua"
 
 -- Spec folder under Rotations/<Class>/: the spec name on expansions with sub-specs,
 -- otherwise the class folder itself (Classic-era profiles live in Rotations/<Class>/<Class>/).
