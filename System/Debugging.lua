@@ -1129,7 +1129,7 @@ function br.debug.cast:noteHealSent(spellID, thisUnit, castShowing)
     healLines = healLines + 1
     local _, left = currentCast(br.game.GetTime())
     castWrite(("HEAL SENT %s %d → %s: amount %s (rank amount %s, helpful %s, harmful %s, description \"%s\") | cast showing at the send %s%s | %s"):format(
-        printable(spellFns:getName(spellID)), spellID, printable(br.game.UnitName(thisUnit) or thisUnit),
+        printable(spellFns:getName(spellID)), spellID, (br.game.UnitName(thisUnit) and unitName(thisUnit) or printable(thisUnit)),
         amount and ("%.0f"):format(amount) or "none", tostring(spellFns:getRankAmount(spellID)),
         tostring(C.IsSpellHelpful(spellID)), tostring(C.IsSpellHarmful(spellID)), desc:sub(1, 70),
         castShowing and "yes" or "no", left and (" (%.2fs left)"):format(left) or "", healthState(thisUnit)))
@@ -1141,7 +1141,7 @@ function br.debug.cast:noteHealItem(itemID, thisUnit)
     healLines = healLines + 1
     local casting, left = currentCast(br.game.GetTime())
     castWrite(("HEAL ITEM %s at %s: %s | casting %s%s"):format(printable(br.game.C_Item.GetItemInfo(itemID) or itemID),
-        printable(br.game.UnitName(thisUnit) or thisUnit), healthState(thisUnit), casting or "nothing",
+        (br.game.UnitName(thisUnit) and unitName(thisUnit) or printable(thisUnit)), healthState(thisUnit), casting or "nothing",
         left and (" (%.2fs left)"):format(left) or ""))
 end
 
