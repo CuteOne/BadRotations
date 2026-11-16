@@ -64,6 +64,9 @@ local UNIT_WIDE_REJECT = { los = true, facing = true, behind = true }
 -- errors most likely came from the player's own button presses.
 local REJECT_ATTRIBUTION_WINDOW = 1.0
 local rejections = {}
+local behindAtRefusal = {} -- unit GUID -> what decided the refusal
+local targetAtCancel = {} -- rejection key -> the player's target GUID then, or false for a cast on the player
+local levelAtRefusal = {} -- "lowlevel" rejection key -> the unit's level at the refusal
 
 local function rejectionKey(kind, spellID, guid)
 	if not guid then return nil end
@@ -77,7 +80,18 @@ end
 -- usual time for this kind of refusal).
 function cast:setRejected(kind, spellID, guid, duration)
 	local key = rejectionKey(kind, spellID, guid)
-	if key then rejections[key] = br.game.GetTime() + (duration or REJECT_DURATION[kind] or 0.5) end
+	if not key then return end
+	local now = br.game.GetTime()
+	-- Expired ones go here (refusals are rare): isRejected only clears a unit it's asked about again, so every
+	-- unit refused and then killed stayed, and its "nothing refused" shortcut never held again
+	for k, expires in pairs(rejections) do
+		if expires <= now and k ~= key then -- (the one being set: its side tables may be filled already)
+			rejections[k], targetAtCancel[k], levelAtRefusal[k] = nil, nil, nil
+			local behindGUID = k:match("^behind:(.+)$")
+			if behindGUID then behindAtRefusal[behindGUID] = nil end
+		end
+	end
+	rejections[key] = now + (duration or REJECT_DURATION[kind] or 0.5)
 end
 
 -- "A more powerful spell is already active": how long that aura has left on the unit (found by the
@@ -100,7 +114,6 @@ end
 -- half a yard or turning 10 degrees, on either side, asks the behind check again, so stepping
 -- behind the unit right after a refusal doesn't wait out the block.
 local BEHIND_MOVE, BEHIND_TURN = 0.5, math.rad(10)
-local behindAtRefusal = {} -- unit GUID -> what decided the refusal
 
 local function behindState(thisUnit)
 	local unitFns = br.functions.unit
@@ -134,8 +147,6 @@ end
 -- the player (a heal on yourself) isn't about the target: only combat ends it early (2026-11-11 20:17: looting a
 -- corpse targets it, so each loot released the after-fight Healing Touch the loot had just interrupted, and it went
 -- out three times for one heal).
-local targetAtCancel = {} -- rejection key -> the player's target GUID then, or false for a cast on the player
-local levelAtRefusal = {} -- "lowlevel" rejection key -> the unit's level at the refusal
 local function cancelReleased(key)
 	if br.game.UnitAffectingCombat("player") then return true end
 	local was = targetAtCancel[key]

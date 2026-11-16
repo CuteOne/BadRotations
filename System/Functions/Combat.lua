@@ -2,7 +2,8 @@ local _, br = ...
 ---@class br.functions.combat
 br.functions.combat = br.functions.combat or {}
 local combat = br.functions.combat
-local threatCache = {}
+local threatCache = {} -- object pointer -> { value, time } (0.1 s)
+local lastThreatSweep = 0
 
 local function threatSituation(friendlyUnit, enemyUnit)
 	if not br.game.UnitIsVisible(friendlyUnit) then
@@ -313,8 +314,13 @@ function combat:hasThreat(unit, playerUnit)
 	end
 
 	-- Per-unit cache for expensive threat computation (0.1s TTL)
+	-- keyed by the object: "target" after a retarget is another unit, and the sweep drops units gone a second
 	local _tcNow = br.game.GetTime()
-	local _tcEntry = threatCache[unit]
+	if _tcNow - lastThreatSweep > 1 then
+		lastThreatSweep = _tcNow
+		for k, v in pairs(threatCache) do if _tcNow - v.time > 0.5 then threatCache[k] = nil end end
+	end
+	local _tcEntry = unitPointer and threatCache[unitPointer]
 	if _tcEntry and (_tcNow - _tcEntry.time) < 0.1 then return _tcEntry.value end
 
 	if playerUnit == nil then
@@ -419,7 +425,7 @@ function combat:hasThreat(unit, playerUnit)
 		if br.functions.misc:isChecked("Threat Debug") then --and not br.functions.unit:GetObjectExists("target") then
 			br.log:say("Threat", "Player: " .. br.game.UnitName(playerUnit) .. " has threat with " .. br.game.UnitName(unit))
 		end
-		threatCache[unit] = { value = true, time = _tcNow }
+		if unitPointer then threatCache[unitPointer] = { value = true, time = _tcNow } end
 		return true
 	end
 	-- Party/Raid Threat Validation
@@ -432,7 +438,7 @@ function combat:hasThreat(unit, playerUnit)
 						br.log:say("Threat", "Party/Raid: " ..
 							br.game.UnitName(thisUnit) .. " has threat with " .. br.game.UnitName(unit))
 					end
-					threatCache[unit] = { value = true, time = _tcNow }
+					if unitPointer then threatCache[unitPointer] = { value = true, time = _tcNow } end
 					return true
 				end
 			end
@@ -440,7 +446,7 @@ function combat:hasThreat(unit, playerUnit)
 	end
 	-- Note: Fallback removed - the above checks should be sufficient to detect valid threats
 	-- without risking false positives from mobs fighting NPCs or other groups
-	threatCache[unit] = { value = false, time = _tcNow }
+	if unitPointer then threatCache[unitPointer] = { value = false, time = _tcNow } end
 	return false
 end
 

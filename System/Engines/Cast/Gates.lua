@@ -652,13 +652,21 @@ end
 
 local GATE_CACHE_TTL = 0.05 -- seconds
 local gateCache = {}
+local nextSweep = 0 -- keys hold a unit (per-mob picks): entries of killed mobs are never asked for again
 
 function E.gateCacheKey(spellID, castType, thisUnitArg)
 	return tostring(spellID) .. "|" .. tostring(castType or "norm") .. "|" .. tostring(thisUnitArg or "nil")
 end
 
 function E.gateCacheStore(key, ctx)
-	gateCache[key] = { ctx = ctx, expiresAt = br.game.GetTime() + GATE_CACHE_TTL }
+	local now = br.game.GetTime()
+	if now >= nextSweep then
+		nextSweep = now + 1
+		for k, entry in pairs(gateCache) do
+			if now >= entry.expiresAt then gateCache[k] = nil end
+		end
+	end
+	gateCache[key] = { ctx = ctx, expiresAt = now + GATE_CACHE_TTL }
 end
 
 -- Returns the cached ctx if valid, nil otherwise.

@@ -1187,6 +1187,9 @@ end
 --- The combat log reader: an attack of yours on guid came back "EVADE"
 function unit:noteEvade(guid, name)
 	if guid == nil then return end
+	local now = br.game.GetTime()
+	-- marks run out when asked about; one never asked about again (killed, left behind) goes here
+	for g, mark in pairs(evading) do if g ~= guid and now >= mark.until_ then evading[g] = nil end end
 	local first = evading[guid] == nil
 	local x, y = br.game.ObjectPosition("player")
 	evading[guid] = { until_ = br.game.GetTime() + EVADE_MARK, x = x, y = y }
@@ -1219,7 +1222,12 @@ function unit:noteFleeEmote(text, guid, name)
 		end
 		guid = best and br.game.UnitGUID(best)
 	end
-	if guid then fleeEmoteAt[guid] = br.game.GetTime() end
+	if guid then
+		local now = br.game.GetTime()
+		-- (isFleeing clears one only while the unit lives: a fled mob killed stayed for the session)
+		for g, at in pairs(fleeEmoteAt) do if now - at > FLEE_TIME then fleeEmoteAt[g] = nil end end
+		fleeEmoteAt[guid] = now
+	end
 end
 
 function unit:isFormCancelPending()
