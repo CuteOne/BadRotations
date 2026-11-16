@@ -334,11 +334,14 @@ function settingsManagement:registerAllOptions()
 		end
 	end
 	if #failedPages > 0 then
+		settingsManagement.registeredUI = nil
 		br.log:warning(#failedPages .. " option pages failed to load, settings clean-up skipped:")
 		for _, failMsg in ipairs(failedPages) do br.log:more("  - " .. failMsg) end
 		return false
 	end
 	if pagesRun > 0 then br.functions.misc:checkKeyClashes() end
+	-- the mirror every page filled; loadSettings starts a new one, so a clean-up waits for the next full run
+	settingsManagement.registeredUI = pagesRun > 0 and br.data.ui or nil
 	return pagesRun > 0
 end
 
@@ -361,6 +364,12 @@ function settingsManagement:cleanSettings()
 		-- This prevents cleaning when UI hasn't been fully initialized yet
 		if not br.data.ui then
 			br.log:warning("Settings clean-up skipped: no option pages are built yet")
+			return
+		end
+		-- Logout, Export and /br clean too: options a page never reached (it failed, or never ran since the
+		-- settings were loaded) would read as orphaned and be removed
+		if br.data.ui ~= settingsManagement.registeredUI then
+			br.log:warning("Settings clean-up skipped: not every option page has registered since the settings loaded")
 			return
 		end
 
