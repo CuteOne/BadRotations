@@ -486,6 +486,9 @@ function unit:getGUID(thisUnit)
 	return targetGUID, nShortHand
 end
 
+-- Health in percent; a friend's counts your heals on their way with Incoming Heals. Not the healing engine's
+-- friend[i].hp: that is its sort order (tank priority, absorbs, 250 for "don't heal"), so a bear tanking solo
+-- at 64% read 59 and a member not to be healed 250% (2026-11-16 audit).
 -- if br.functions.unit:getHP("player") then
 function unit:getHP(Unit)
 	if br.functions.unit:GetObjectExists(Unit) then
@@ -493,13 +496,6 @@ function unit:getHP(Unit)
 			return 100 * (br.game.UnitHealth(Unit) / br.game.UnitHealthMax(Unit))
 		else
 			if not br.functions.unit:GetUnitIsDeadOrGhost(Unit) and br.functions.unit:GetUnitIsVisible(Unit) then
-				for i = 1, #br.engines.healingEngine.friend do
-					if br.engines.healingEngine.friend[i] then
-						if br.engines.healingEngine.friend[i].guidsh == string.sub(br.game.UnitGUID(Unit), -5) then
-							return br.engines.healingEngine.friend[i].hp
-						end
-					end
-				end
 				if br.functions.misc:getOptionCheck("Incoming Heals") == true and br.game.UnitGetIncomingHeals(Unit, "player") ~= nil then
 					return 100 * (br.game.UnitHealth(Unit) + br.game.UnitGetIncomingHeals(Unit, "player")) /
 					br.game.UnitHealthMax(Unit)
@@ -512,15 +508,17 @@ function unit:getHP(Unit)
 	return 0
 end
 
+-- The member the healing engine ranks lowest (its sort order, friend[i].hp) within range yards; you without one
 function unit:getLowestUnit(range)
 	local lowestUnit = "player"
-	local lowestHP = br.functions.unit:getHP("player")
+	local lowestHP = math.huge
 	if range == nil then range = 40 end
 	if br ~= nil and br.engines.healingEngine.friend ~= nil then
 		for i = 1, #br.engines.healingEngine.friend do
-			local thisUnit = br.engines.healingEngine.friend[i].unit
+			local member = br.engines.healingEngine.friend[i]
+			local thisUnit = member.unit
 			local thisDist = br.functions.range:getDistance(thisUnit)
-			local thisHp = br.functions.unit:getHP(thisUnit)
+			local thisHp = member.hp or 0
 			if thisDist < range and thisHp < lowestHP and thisHp > 0 then
 				lowestUnit = thisUnit
 				lowestHP = thisHp
