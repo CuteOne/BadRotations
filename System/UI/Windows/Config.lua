@@ -31,7 +31,7 @@ function br.ui:createConfigWindow()
         br.ui:checkbox(section, "Overlay Messages", { tip = "Check to enable chat overlay messages." })
         br.ui:spinner(section, "Notify Not Unlocked", { value = 10, min = 5, max = 60,
             tip = "Will alert you at the set interval when Unlocker is not attached." })
-        br.ui:checkbox(section, "Reset Options", { tip = "|cffFF0000 WARNING!|cffFFFFFF Checking this will reset setting on reload!" })
+        br.ui:checkbox(section, "Reset Options", { tip = "|cffFF0000 WARNING!|cffFFFFFF Checking this resets this character's Bot and Base Options on reload (the rotation profile's settings are shared with your other characters and kept)." })
     end
 
     local function callEnemiesEngine()

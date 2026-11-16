@@ -972,7 +972,8 @@ function settingsManagement:loadSettings(profile)
 end
 
 --- Saves the current settings: the character's Bot/Base Options files and the profile's settings
--- file. wipe = true resets them (the "Reset Options" path). quiet = true leaves out the chat lines.
+-- file. wipe = true resets the character's two (the "Reset Options" path); the profile's file is shared by every
+-- character on that class, spec and profile, so it keeps what it has. quiet = true leaves out the chat lines.
 function settingsManagement:saveSettings(wipe, quiet)
 	local profile = br.loader.selectedProfileName
 	-- "None" means no rotation is loaded; saving it would only store defaults (and create a folder)
@@ -986,11 +987,12 @@ function settingsManagement:saveSettings(wipe, quiet)
 		return
 	end
 	local specKey = br.loader.selectedSpec
-	local files = wipe and { bot = {}, base = {}, profile = {} } or currentFiles()
+	local files = currentFiles()
+	if wipe then files.bot, files.base = {}, {} end
 	if not quiet then br.game.print("Saving Profiles and Settings to Directory: " .. tostring(profileDir)) end
 	writeSettingsFile(botOptionsPath(), files.bot, "Bot Options", wipe)
 	writeSettingsFile(baseOptionsPath(specKey), files.base, "Base Options", wipe)
-	writeSettingsFile(profileDir .. "settings.lua", files.profile, profile, wipe)
+	writeSettingsFile(profileDir .. "settings.lua", files.profile, profile)
 	touchIndex(specKey)
 	if not quiet then br.game.print("Saved Settings for Profile " .. profile) end
 end
