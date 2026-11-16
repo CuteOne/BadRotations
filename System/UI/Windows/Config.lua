@@ -50,7 +50,6 @@ function br.ui:createConfigWindow()
             tip = "Mark to interrupt if Marked is selected in Interrupt Target." })
         br.ui:checkbox(section, "Only Known Units", { tip = "Check this to interrupt only on known units using whitelist." })
         -- br.ui:createCheckbox(section, "Crowd Control", "Check to use crowd controls on select units/buffs.")
-        br.ui:checkbox(section, "Enrages Handler", { tip = "Check this to allow Enrages Handler." })
         expansionOptions("Enemies Engine")
     end
 

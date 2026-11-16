@@ -120,9 +120,6 @@ function common:commonReaders()
 	Frame = _regenDisFrame  -- pre-registered at module load time
 	local function EnteringCombat(_, event, _)
 		if event == "PLAYER_REGEN_DISABLED" then
-			-- here we should manage stats snapshots
-			br.AgiSnap = br.functions.misc:getAgility()
-
 			br.functions.combat:setInCombat(true)
 			br.ui.chatOverlay:Show("|cffFF0000Entering Combat")
 		end
@@ -133,23 +130,9 @@ function common:commonReaders()
 	Frame = _regenEnFrame  -- pre-registered at module load time
 	local function LeavingCombat(_, event, _)
 		if event == "PLAYER_REGEN_ENABLED" then
-			-- start loot manager
-			if br.lM then
-				if not br.game.IsMounted("player") then
-					br.lM.shouldLoot = true
-					br.lM.looted = 0
-				end
-			end
-			br.potionReuse = true
-			br.AgiSnap = 0
-			br.usePot = true
 			br.functions.combat:setInCombat(false)
 			br.ui.chatOverlay:Show("|cff00FF00Leaving Combat")
 			-- clean up out of combat
-			br.Rip_sDamage = {}
-			br.Rake_sDamage = {}
-			br.Thrash_sDamage = {}
-			br.petAttacking = false
 			br.game.wipe(br.readers.combatLog.debuffTracker)
 		end
 	end

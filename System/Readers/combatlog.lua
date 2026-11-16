@@ -5,7 +5,6 @@ local guid = br.game.UnitGUID("player")
 br.readers = br.readers or {}
 br.readers.combatLog = br.readers.combatLog or {}
 br.readers.combatLog.debuffTracker = {}
-br.readers.combatLog.enraged = {}
 -- The player's swings, melee (mh, and oh for the off hand) and ranged (Auto Shot): when the last landed,
 -- when the next is due and the weapon speed then; 0 before the first (unit.swing reads them)
 br.readers.combatLog.swing = { mh = { last = 0, next = 0, speed = 0 }, oh = { last = 0, next = 0, speed = 0 },
@@ -19,63 +18,11 @@ local combatLog = br.readers.combatLog
 combatLog.bleed = combatLog.bleed or {}
 combatLog.exsa = combatLog.exsa or {}
 
--- TODO: OUTDATED - MoP DPS potions (buff -> item), for the potion-used tracking in combatLog:common
-local DPSPotionsSet = {
-    [1] = { Buff = 105702, Item = 76093 }, -- Intel
-    [2] = { Buff = 105697, Item = 76089 }, -- Agi
-    [3] = { Buff = 105706, Item = 76095 }  -- Str
-}
 
 -- Pre-register at module load time to avoid ADDON_ACTION_FORBIDDEN in NnLua runtime context
 local combatLogFrame = br.game.CreateFrame("Frame")
 combatLogFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 
--- will update the br.readers.combatLog.enraged list (it wrote to br.read, which doesn't exist, and errored)
-function combatLog:enrageReader(...)
-    if br.functions.misc:getOptionCheck("Enrages Handler") then
-        local timeStamp,
-        param,
-        hideCaster,
-        source,
-        sourceName,
-        sourceFlags,
-        sourceRaidFlags,
-        destination,
-        destName,
-        destFlags,
-        destRaidFlags,
-        spell,
-        spellName,
-        _,
-        spellType = ... -- the event, read once by the dispatcher
-        -- here we will take all spell aura and check if we hold this aura in our enrage table
-        -- if we find a match, we set the unit to whitelist with time remaining on the buff
-        if param == "SPELL_AURA_APPLIED" and destName ~= nil then
-            if br.lists.dispell[spell] ~= nil then
-                -- find unit in engine, if its not there, dont add it.
-                if destination ~= nil then
-                    br.game.tinsert(
-                        br.readers.combatLog.enraged,
-                        1,
-                        { guid = destination, spellType = br.lists.dispell[spell], buffID = spell }
-                    )
-                end
-            end
-        end
-        if param == "SPELL_AURA_REMOVED" then
-            -- look for a match to remove
-            local targets = br.readers.combatLog.enraged
-            if #targets > 0 then
-                for i = #targets, 1, -1 do
-                    if targets[i].guid == destination and targets[i].buffID == spell then
-                        br.game.tremove(br.readers.combatLog.enraged, i)
-                    end
-                end
-            end
-        end
-        -- once a buff fades or is dispelled, we want to remove it from whitelist if its there
-    end
-end
 
 function combatLog:combatLog()
     ---------------------------
@@ -107,8 +54,6 @@ function combatLog:combatLog()
             combatLog:Priest(...)
         elseif class == 6 then  -- Deathknight
             combatLog:Deathknight(...)
-        elseif class == 7 then  -- Shaman
-            combatLog:Shaman(...)
         elseif class == 8 then  -- Mage
             combatLog:Mage(...)
         elseif class == 9 then  -- Warlock
@@ -127,7 +72,6 @@ end
 
 -- class functions(Alphabetically)
 function combatLog:common(...)
-    br.readers.combatLog:enrageReader(...)
     local timeStamp,
     param,
     hideCaster,
@@ -289,23 +233,6 @@ function combatLog:common(...)
         br.functions.InFlight:Add(spell, destination)
     end
     -- br.engines.auraTracker:handleEvent(...)
-    ----------------
-    --[[Item locks]]
-    if source == guid then
-        -- DPS potions
-        for i = 1, #DPSPotionsSet do
-            if spell == DPSPotionsSet[i].Buff then
-                br.potionUsed = br.game.GetTime()
-                if br.game.UnitAffectingCombat("player") then
-                    br.ui.chatOverlay:Show("Potion Used, can reuse in 60 secs.")
-                    br.potionReuse = false
-                else
-                    br.ui.chatOverlay:Show("Potion Used, cannot reuse.")
-                    br.potionReuse = true
-                end
-            end
-        end
-    end
     --
     ---------------------
     --[[ Swing Timers ]]
@@ -372,23 +299,6 @@ function combatLog:common(...)
             swing.ranged.last  = br.game.GetTime()
             swing.ranged.next  = swing.ranged.last + rangedSpeed
             swing.ranged.speed = rangedSpeed
-        end
-    end
-    -----------------------------------
-    --[[ Item Use Success Recorder ]]
-    if param == "SPELL_CAST_SUCCESS" then
-        if sourceName ~= nil then
-            if br.functions.misc:isInCombat("player") and br.functions.unit:GetUnitIsUnit(sourceName, "player") then
-                if br.usePot == nil then
-                    br.usePot = true
-                end
-                if spell == 105697 then --Virmen's Bite Buff
-                    br.usePot = false
-                end
-                if spell == 105708 then --Healing Potions
-                    br.usePot = false
-                end
-            end
         end
     end
     ------------------
@@ -501,47 +411,6 @@ function combatLog:common(...)
                     br.readers.combatLog.debuffTracker[destination][spell][3] = destination
                 end
             end
-        end
-    end
-    --[[ Last Spell Cast Success ]]
-    if source == guid and param == "SPELL_CAST_SUCCESS" then
-        -- Add spells we dont want to appear here.
-        if spell ~= 155521 then -- Auspicious Spirits
-            br.secondLastSpellCastSucess = br.lastSpellCastSuccess
-            br.lastSpellCastSuccess = spell
-            br.lastSpellCastSuccessTime = br.game.GetTime()
-        end
-    end
-    --[[ Last Spell Cast Started ]]
-    if source == guid and (param == "SPELL_CAST_START" or param == "SPELL_CAST_SUCCESS") then
-        -- Add spells we dont want to appear here.
-        if spell ~= 120361 or spell ~= 75 then -- Barrage fires
-            if param == "SPELL_CAST_SUCCESS" and (spell ~= 77767 or spell ~= 163485) or param == "SPELL_CAST_START" then
-                br.secondLastSpellStarted = br.lastSpellStarted
-                br.lastSpellStarted = spell
-            end
-        end
-    end
-    -- Big Raid Damage Tracker
-    if br.game.UnitAffectingCombat("player") then
-        if param == "SPELL_CAST_START" then
-            if spell == 282107 then
-                br.pakuWrath = true
-            end
-        elseif param == "SPELL_CAST_SUCCESS" then
-            if spell == 282107 then
-                br.pakuWrath = false
-            end
-        end
-    end
-    if param == "SPELL_AURA_APPLIED" then
-        if spell == 323402 then
-            br.shadeUp = true
-        end
-    end
-    if param == "SPELL_AURA_REMOVED" then
-        if spell == 323402 then
-            br.shadeUp = false
         end
     end
 end
@@ -969,43 +838,6 @@ function combatLog:Rogue(...)
                 end
             end
         end
-    end
-    -- OUTLAW
-    if br.game.C_SpecializationInfo.GetSpecialization() == 2 then
-        if source == br.game.UnitGUID("player") then
-            if spell == 287916 then
-                br.vigorstacks = br.functions.aura:getBuffStacks("player", 287916) or 0
-                br.vigorupdate = br.game.GetTime()
-                --print(br.vigorstacks..", "..br.vigorupdate)
-            end
-        end
-    end
-end
-
-function combatLog:Shaman(...) -- 7
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    --------------------
-    --[[ Fire Totem ]]
-    if source == guid and param == "SPELL_SUMMON" and (spell == br.runner.spells.searingTotem or spell == br.runner.spells.magmaTotem) then
-        br.activeTotem = destination
-        br.activeTotemPosition = br.functions.unit:GetObjectPosition("player")
-    end
-    if param == "UNIT_DESTROYED" and br.activeTotem == destination then
-        br.activeTotem = nil
     end
 end
 
