@@ -14,8 +14,12 @@ local smartQueueFrame
 
 local ignoreKeys = { ["LALT"] = true, ["LSHIFT"] = true, ["LCTRL"] = true }
 
+local GetKeyBindings -- (below) the abilities' key bindings, into br.runner.spells.bindings
+
 local function checkKeys(self, key)
-	if br.runner ~= nil and br.runner.spells ~= nil and br.runner.spells.bindings ~= nil and ignoreKeys[key] == nil and br.functions.misc:isChecked("Smart Queue") and br.game.UnitAffectingCombat("player") then
+	if br.runner ~= nil and br.runner.spells ~= nil and ignoreKeys[key] == nil and br.functions.misc:isChecked("Smart Queue") and br.game.UnitAffectingCombat("player") then
+		-- read on a key press: they change only when you rebind; every tick they cost a few hundred game calls
+		GetKeyBindings()
 		local pressedKey = ""
 		if br.game.IsLeftShiftKeyDown() then
 			pressedKey = "SHIFT-"
@@ -45,7 +49,7 @@ local function checkKeys(self, key)
 	end
 end
 
-local function GetKeyBindings()
+function GetKeyBindings()
 	local function GetActionbarSlot(slot)
 		local name
 		if br.game["Bartender4"] then
@@ -126,7 +130,6 @@ function SmartQueue:smartQueue()
 		smartQueueFrame:SetScript("OnKeyDown", checkKeys)
 		br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SUCCEEDED" }, function(event, ...) spellSuccess(nil, event, ...) end)
 	end
-	GetKeyBindings()
 
 	-- Mouse buttons 4 and 5 don't reach the key handler, so they are read here
 	if br.functions.misc:isChecked("Smart Queue") then
