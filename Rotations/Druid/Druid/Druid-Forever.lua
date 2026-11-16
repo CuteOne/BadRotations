@@ -22,6 +22,7 @@ local cast = cast --[[@as BR.Forever.Druid.cast]]
 local cd = cd --[[@as BR.Forever.Druid.cd]]
 local debuff = debuff --[[@as BR.Forever.Druid.debuff]]
 local spell = spell --[[@as BR.Forever.Druid.spell]]
+local talent = talent --[[@as BR.Forever.Druid.talent]]
 
 local function toggles()
     ui.toggle("Rotation", { key = "RightShift", modes = {

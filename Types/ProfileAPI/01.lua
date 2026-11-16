@@ -847,6 +847,7 @@
 ---@field feralChargeBear T
 ---@field feralChargeCat T
 ---@field feralFrenzy T
+---@field feralInstinct T
 ---@field feralLunge T
 ---@field feralSpirit T
 ---@field ferociousBite T
@@ -1991,6 +1992,7 @@
 ---@field showNoMercy T
 ---@field shrapnelBomb T
 ---@field shred T
+---@field shreddingAttacks T
 ---@field shroudOfConcealment T
 ---@field shroudedInDarkness T
 ---@field shurikenStorm T
@@ -4485,6 +4487,7 @@
 ---@field felineSwiftness integer
 ---@field feralAffinity integer
 ---@field feralFrenzy integer
+---@field feralInstinct integer
 ---@field feralSpirit integer
 ---@field ferocityOfXuen integer
 ---@field ferrenMarcussFervor integer
@@ -5262,6 +5265,7 @@
 ---@field shootingStars integer
 ---@field shotInTheDark integer
 ---@field showNoMercy integer
+---@field shreddingAttacks integer
 ---@field shroudedInDarkness integer
 ---@field shurikenTornado integer
 ---@field shurikenToss integer
@@ -8340,6 +8344,7 @@ function C52.texture() end
 ---@field felineSwiftness boolean # true while the talent is taken
 ---@field feralAffinity boolean # true while the talent is taken
 ---@field feralFrenzy boolean # true while the talent is taken
+---@field feralInstinct boolean # true while the talent is taken
 ---@field feralSpirit boolean # true while the talent is taken
 ---@field ferocityOfXuen boolean # true while the talent is taken
 ---@field ferrenMarcussFervor boolean # true while the talent is taken
@@ -9117,6 +9122,7 @@ function C52.texture() end
 ---@field shootingStars boolean # true while the talent is taken
 ---@field shotInTheDark boolean # true while the talent is taken
 ---@field showNoMercy boolean # true while the talent is taken
+---@field shreddingAttacks boolean # true while the talent is taken
 ---@field shroudedInDarkness boolean # true while the talent is taken
 ---@field shurikenTornado boolean # true while the talent is taken
 ---@field shurikenToss boolean # true while the talent is taken

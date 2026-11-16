@@ -608,6 +608,10 @@ function C59.stopAttack() end
 ---@return boolean # True if player is swimming
 function C59.swimming() end
 
+--- Check if the player's breath bar is up (under water without water breathing)
+---@return boolean # True while the game's breath timer runs
+function C59.breathBar() end
+
 --- The player's swing timer: seconds until the next swing (nil before the first swing), the
 --- weapon speed and when the last swing landed (util.time())
 --- ```lua
@@ -753,6 +757,11 @@ function C60.castOn(thisOption, needs, able, opts) end
 ---@param range? number - Distance in yards to look for the "best" unit
 ---@param aoe? boolean - If true, looks for best unit anywhere in range, otherwise only units you are facing will be considered.
 function C60.get(range, aoe) end
+
+--- True when BR may pick enemies other than your target right now (Targeting Mode isn't Off, and you're in
+--- combat or "Targeting Only In Combat" is off): what units.get's picks follow
+---@return boolean
+function C60.picking() end
 
 --- True when the group hasn't changed (members joining or leaving) for that many seconds
 ---@param seconds? number
@@ -1673,6 +1682,7 @@ function C65.timer(timerName, interval) end
 ---@field bearForm T
 ---@field berserk T
 ---@field berserking T
+---@field bloodFrenzy T
 ---@field bloodFury T
 ---@field cannibalize T
 ---@field catForm T
@@ -1693,6 +1703,7 @@ function C65.timer(timerName, interval) end
 ---@field feralCharge T
 ---@field feralChargeBear T
 ---@field feralChargeCat T
+---@field feralInstinct T
 ---@field ferociousBite T
 ---@field frenziedRegeneration T
 ---@field giftOfTheWild T
@@ -1731,6 +1742,7 @@ function C65.timer(timerName, interval) end
 ---@field shatterCurse T
 ---@field shiftingPower T
 ---@field shred T
+---@field shreddingAttacks T
 ---@field skysight T
 ---@field sootheAnimal T
 ---@field starfire T
@@ -1953,6 +1965,9 @@ function C65.timer(timerName, interval) end
 ---@class BR.Keys.Forever.Druid.Totems<T>
 
 ---@class BR.Forever.Druid.talent.rank
+---@field bloodFrenzy integer
+---@field feralInstinct integer
+---@field shreddingAttacks integer
 
 
 ---@class BR.Forever.Druid.buff : BR.Keys.Forever.Druid.Buffs<BR.buff.Spell>
@@ -2076,6 +2091,9 @@ function C65.timer(timerName, interval) end
 
 ---@class BR.Forever.Druid.talent
 ---@field rank BR.Forever.Druid.talent.rank The rank of each talent (0 when not taken)
+---@field bloodFrenzy boolean # true while the talent is taken
+---@field feralInstinct boolean # true while the talent is taken
+---@field shreddingAttacks boolean # true while the talent is taken
 
 
 
@@ -11993,120 +12011,3 @@ function C65.timer(timerName, interval) end
 ---@field wrathstone T
 
 ---@class BR.Keys.Retail.Druid.Feral.Totems<T>
-
----@class BR.Retail.Druid.Feral.talent.rank
----@field aessinasRenewal integer
----@field apexPredatorsCraving integer
----@field ashamanesGuidance integer
----@field astralInfluence integer
----@field berserk integer
----@field berserkHeartOfTheLion integer
----@field bloodSplattered integer
----@field bloodtalons integer
----@field carnivorousInstinct integer
----@field chomp integer
----@field circleOfLifeAndDeath integer
----@field circleOfTheHeavens integer
----@field circleOfTheWild integer
----@field coiledToSpring integer
----@field convokeTheSpirits integer
----@field cyclone integer
----@field doubleclawedRake integer
----@field dreadfulBleeding integer
----@field felineSwiftness integer
----@field feralFrenzy integer
----@field fluidForm integer
----@field focusedFrenzy integer
----@field forestwalk integer
----@field franticFrenzy integer
----@field franticMomentum integer
----@field frenziedRegeneration integer
----@field galeWinds integer
----@field giftOfTheWild integer
----@field grievousWounds integer
----@field heartOfTheWild integer
----@field hibernate integer
----@field hungerForBattle integer
----@field improvedBarkskin integer
----@field improvedStampedingRoar integer
----@field incapacitatingRoar integer
----@field incarnationAvatarOfAshamane integer
----@field incessantTempest integer
----@field infectedWounds integer
----@field innervate integer
----@field instinctsOfTheClaw integer
----@field ironfur integer
----@field killerInstinct integer
----@field laceratingClaws integer
----@field lingeringHealing integer
----@field loreOfTheGrove integer
----@field lunarInspiration integer
----@field lycarasInspiration integer
----@field lycarasTeachings integer
----@field maim integer
----@field massEntanglement integer
----@field mattedFur integer
----@field mercilessClaws integer
----@field mightyBash integer
----@field momentOfClarity integer
----@field moonkinForm integer
----@field naturalRecovery integer
----@field nurturingInstinct integer
----@field oakskin integer
----@field omenOfClarity integer
----@field panthersGuile integer
----@field perfectlyhonedInstincts integer
----@field pouncingStrikes integer
----@field predator integer
----@field primalFury integer
----@field primalWrath integer
----@field ragingFury integer
----@field rake integer
----@field rampantFerocity integer
----@field rejuvenation integer
----@field removeCorruption integer
----@field rip integer
----@field ripAndTear integer
----@field saberJaws integer
----@field sabertooth integer
----@field savageFury integer
----@field skullBash integer
----@field soothe integer
----@field soulOfTheForest integer
----@field stampedingRoar integer
----@field starfire integer
----@field starlightConduit integer
----@field starsurge integer
----@field suddenAmbush integer
----@field sunfire integer
----@field survivalInstincts integer
----@field swipe integer
----@field symbioticRelationship integer
----@field tasteForBlood integer
----@field thickHide integer
----@field tigerDash integer
----@field tigersFury integer
----@field tigersTenacity integer
----@field tirelessEnergy integer
----@field typhoon integer
----@field unseenPredator integer
----@field ursineVigor integer
----@field ursocsSpirit integer
----@field ursolsVortex integer
----@field veinripper integer
----@field verdantHeart integer
----@field wellhonedInstincts integer
----@field wildCharge integer
----@field wildGrowth integer
----@field wildSlashes integer
-
-
----@class BR.Retail.Druid.Feral.buff : BR.Keys.Retail.Druid.Feral.Buffs<BR.buff.Spell>
-
-
-
-
----@class BR.Retail.Druid.Feral.cast.able : BR.cast.able.Base, BR.Keys.Retail.Druid.Feral.Abilities<BR.cast.able.Spell>
-
-
----@class BR.Retail.Druid.Feral.cast.active : BR.Keys.Retail.Druid.Feral.Abilities<BR.cast.active.Spell>

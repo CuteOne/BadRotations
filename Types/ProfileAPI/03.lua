@@ -5,6 +5,123 @@
 -- The profile API as the Lua language server sees it, so the editor completes and documents what
 -- profiles use. The game never loads these files.
 
+---@class BR.Retail.Druid.Feral.talent.rank
+---@field aessinasRenewal integer
+---@field apexPredatorsCraving integer
+---@field ashamanesGuidance integer
+---@field astralInfluence integer
+---@field berserk integer
+---@field berserkHeartOfTheLion integer
+---@field bloodSplattered integer
+---@field bloodtalons integer
+---@field carnivorousInstinct integer
+---@field chomp integer
+---@field circleOfLifeAndDeath integer
+---@field circleOfTheHeavens integer
+---@field circleOfTheWild integer
+---@field coiledToSpring integer
+---@field convokeTheSpirits integer
+---@field cyclone integer
+---@field doubleclawedRake integer
+---@field dreadfulBleeding integer
+---@field felineSwiftness integer
+---@field feralFrenzy integer
+---@field fluidForm integer
+---@field focusedFrenzy integer
+---@field forestwalk integer
+---@field franticFrenzy integer
+---@field franticMomentum integer
+---@field frenziedRegeneration integer
+---@field galeWinds integer
+---@field giftOfTheWild integer
+---@field grievousWounds integer
+---@field heartOfTheWild integer
+---@field hibernate integer
+---@field hungerForBattle integer
+---@field improvedBarkskin integer
+---@field improvedStampedingRoar integer
+---@field incapacitatingRoar integer
+---@field incarnationAvatarOfAshamane integer
+---@field incessantTempest integer
+---@field infectedWounds integer
+---@field innervate integer
+---@field instinctsOfTheClaw integer
+---@field ironfur integer
+---@field killerInstinct integer
+---@field laceratingClaws integer
+---@field lingeringHealing integer
+---@field loreOfTheGrove integer
+---@field lunarInspiration integer
+---@field lycarasInspiration integer
+---@field lycarasTeachings integer
+---@field maim integer
+---@field massEntanglement integer
+---@field mattedFur integer
+---@field mercilessClaws integer
+---@field mightyBash integer
+---@field momentOfClarity integer
+---@field moonkinForm integer
+---@field naturalRecovery integer
+---@field nurturingInstinct integer
+---@field oakskin integer
+---@field omenOfClarity integer
+---@field panthersGuile integer
+---@field perfectlyhonedInstincts integer
+---@field pouncingStrikes integer
+---@field predator integer
+---@field primalFury integer
+---@field primalWrath integer
+---@field ragingFury integer
+---@field rake integer
+---@field rampantFerocity integer
+---@field rejuvenation integer
+---@field removeCorruption integer
+---@field rip integer
+---@field ripAndTear integer
+---@field saberJaws integer
+---@field sabertooth integer
+---@field savageFury integer
+---@field skullBash integer
+---@field soothe integer
+---@field soulOfTheForest integer
+---@field stampedingRoar integer
+---@field starfire integer
+---@field starlightConduit integer
+---@field starsurge integer
+---@field suddenAmbush integer
+---@field sunfire integer
+---@field survivalInstincts integer
+---@field swipe integer
+---@field symbioticRelationship integer
+---@field tasteForBlood integer
+---@field thickHide integer
+---@field tigerDash integer
+---@field tigersFury integer
+---@field tigersTenacity integer
+---@field tirelessEnergy integer
+---@field typhoon integer
+---@field unseenPredator integer
+---@field ursineVigor integer
+---@field ursocsSpirit integer
+---@field ursolsVortex integer
+---@field veinripper integer
+---@field verdantHeart integer
+---@field wellhonedInstincts integer
+---@field wildCharge integer
+---@field wildGrowth integer
+---@field wildSlashes integer
+
+
+---@class BR.Retail.Druid.Feral.buff : BR.Keys.Retail.Druid.Feral.Buffs<BR.buff.Spell>
+
+
+
+
+---@class BR.Retail.Druid.Feral.cast.able : BR.cast.able.Base, BR.Keys.Retail.Druid.Feral.Abilities<BR.cast.able.Spell>
+
+
+---@class BR.Retail.Druid.Feral.cast.active : BR.Keys.Retail.Druid.Feral.Abilities<BR.cast.active.Spell>
+
 
 ---@class BR.Retail.Druid.Feral.cast.auto : BR.Keys.Retail.Druid.Feral.Abilities<BR.cast.auto.Spell>
 
