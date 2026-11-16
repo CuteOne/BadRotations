@@ -272,20 +272,31 @@ writeFiles = function()
 		if #state.pending > 0 then
 			local path = dir .. sep .. name
 			local added = log.private(tconcat(state.pending, "\n")) .. "\n"
-			written, bytes = written + 1, bytes + #added
+			-- A file that couldn't be read is left as it is and its lines wait for the next flush: written over,
+			-- its history was gone (a missing file reads nil and is made)
+			local done
 			if not state.started then
-				state.started = true
 				local ok, current = pcall(readFile, path)
-				if not ok or type(current) ~= "string" then current = "" end
-				if #current > LOG_MAX_BYTES then
-					local cut = current:find("\n", #current - LOG_MAX_BYTES / 2, true)
-					current = current:sub((cut or 0) + 1)
+				if ok then
+					state.started = true
+					if type(current) ~= "string" then current = "" end
+					if #current > LOG_MAX_BYTES then
+						local cut = current:find("\n", #current - LOG_MAX_BYTES / 2, true)
+						current = current:sub((cut or 0) + 1)
+					end
+					pcall(writeFile, path, current .. sessionHeader .. "\n" .. added, false)
+					done = true
 				end
-				pcall(writeFile, path, current .. sessionHeader .. "\n" .. added, false)
 			else
-				pcall(writeFile, path, added, true)
+				local ok, result = pcall(writeFile, path, added, true)
+				done = not (ok and result == false)
 			end
-			wipe(state.pending)
+			if done then
+				written, bytes = written + 1, bytes + #added
+				wipe(state.pending)
+			else
+				dirty = true -- tried again on the next flush
+			end
 		end
 	end
 	return written, bytes
