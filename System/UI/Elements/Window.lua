@@ -137,13 +137,17 @@ function br.ui:checkWindowStatus(windowName)
     end
 end
 
+-- A window's saved state for this spec, made when missing: loadSettings keeps only config, profile and debug,
+-- so the chat log's and help's were gone after a profile switch (/br log then raised an error)
+local function windowState(windowName)
+    local specKey = br.loader.selectedSpec
+    br.data.settings[specKey] = br.data.settings[specKey] or {}
+    br.data.settings[specKey][windowName] = br.data.settings[specKey][windowName] or {}
+    return br.data.settings[specKey][windowName]
+end
+
 function br.ui:savePosition(windowName)
-    if br.data.settings[br.loader.selectedSpec] == nil then
-        br.data.settings[br.loader.selectedSpec] = {}
-    end
-    if br.data.settings[br.loader.selectedSpec][windowName] == nil then
-        br.data.settings[br.loader.selectedSpec][windowName] = {}
-    end
+    windowState(windowName)
     if br.ui.window[windowName] ~= nil then
         if br.ui.window[windowName].parent ~= nil then
             local point, relativeTo, relativePoint, xOfs, yOfs = br.ui.window[windowName].parent:GetPoint(1)
@@ -178,7 +182,7 @@ function br.ui:showWindow(windowName)
     local window = br.ui.window[windowName]
     if window ~= nil and window.parent ~= nil then
         window.parent:Show()
-        br.data.settings[br.loader.selectedSpec][windowName].active = true
+        windowState(windowName).active = true
     end
 end
 
@@ -204,8 +208,8 @@ end
 
 function br.ui:toggleWindow(windowName)
     local window = br.ui.window[windowName]
-    local state = br.data.settings[br.loader.selectedSpec][windowName]
-    if window == nil or window.parent == nil or state == nil then return end
+    if window == nil or window.parent == nil then return end
+    local state = windowState(windowName)
     if state.active then
         window.parent.closeButton:Click()
         state.active = false
