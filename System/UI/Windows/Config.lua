@@ -226,7 +226,6 @@ function br.ui:createConfigWindow()
         section = br.ui:section("Developer Options", { window = br.ui.window.config })
         br.ui:checkbox(section, "Dev Mode", { tip = "|cffFF0000WARNING! This will expose the BR table to global for testing purposes.  Do not use unless you know what you're doing." })
         br.ui:checkbox(section, "Debug Timers", { tip = "Useless to users, for Devs." })
-        br.ui:checkbox(section, "Cache Debuffs", { tip = "Experimental feature still in testing" })
         br.ui:checkbox(section, "Unit ID In Tooltip", { tip = "Show/Hide Unit IDs in Tooltip" })
     end
 

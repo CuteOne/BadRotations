@@ -133,7 +133,6 @@ function common:commonReaders()
 			br.functions.combat:setInCombat(false)
 			br.ui.chatOverlay:Show("|cff00FF00Leaving Combat")
 			-- clean up out of combat
-			br.game.wipe(br.readers.combatLog.debuffTracker)
 		end
 	end
 	Frame:SetScript("OnEvent", LeavingCombat)

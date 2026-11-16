@@ -76,23 +76,7 @@ local _UnitDebuffID_lock = false
 
 local function findDebuff(unit, spellID, filter)
         spellID = br.functions.spell:currentRank(spellID) -- a rank list: the rank in use
-        local thisUnit = br.game["ObjectPointer"](unit)
         local spellName = br.functions.spell:getName(spellID)
-        -- Check Cache
-        if br.functions.misc:isChecked("Cache Debuffs") then
-            if thisUnit and br.engines.enemiesEngine.enemy[thisUnit] ~= nil then
-                if filter == nil then filter = "player" else filter = br.game["ObjectPointer"](filter) end
-                if br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter] ~= nil then
-                    if br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter][spellID] ~= nil then
-                        return br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter][spellID](spellID, thisUnit)
-                    else
-                        return nil
-                    end
-                end
-            end
-        end
-
-        -- Failsafe if not cached
         if unit == "player" then
             local auraInfo = br.game.C_UnitAuras.GetPlayerAuraBySpellID(spellID)
             if isActive(auraInfo) then return auraInfo end

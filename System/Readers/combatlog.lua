@@ -4,7 +4,6 @@ local guid = br.game.UnitGUID("player")
 -- specific reader location
 br.readers = br.readers or {}
 br.readers.combatLog = br.readers.combatLog or {}
-br.readers.combatLog.debuffTracker = {}
 -- The player's swings, melee (mh, and oh for the off hand) and ranged (Auto Shot): when the last landed,
 -- when the next is due and the weapon speed then; 0 before the first (unit.swing reads them)
 br.readers.combatLog.swing = { mh = { last = 0, next = 0, speed = 0 }, oh = { last = 0, next = 0, speed = 0 },
@@ -397,30 +396,6 @@ function combatLog:common(...)
     -- check is the reliable discriminator between player and pet cast failures.
     if param == "SPELL_CAST_FAILED" and sourceName == br.game.UnitName("player") then
         br.engines.cast:noteFailedReason(spell, spellType)
-    end
-    ---------------------
-    --[[Debuff Tracking]]
-    if destination ~= nil and destination ~= "" then
-        if br.unlocked then --EWT then
-            if param == "SPELL_AURA_APPLIED" and spellType == "DEBUFF" then
-                local destination = br.game.GetObjectWithGUID(destination)
-                local source = br.game.GetObjectWithGUID(source)
-                if source ~= nil and br.game.UnitName(source) == br.game.UnitName("player") then
-                    source = "player"
-                end
-                if source == "player" and destination ~= nil then
-                    if br.readers.combatLog.debuffTracker[destination] == nil then
-                        br.readers.combatLog.debuffTracker[destination] = {}
-                    end
-                    if br.readers.combatLog.debuffTracker[destination][spell] == nil then
-                        br.readers.combatLog.debuffTracker[destination][spell] = {}
-                    end
-                    br.readers.combatLog.debuffTracker[destination][spell][1] = source
-                    br.readers.combatLog.debuffTracker[destination][spell][2] = spell
-                    br.readers.combatLog.debuffTracker[destination][spell][3] = destination
-                end
-            end
-        end
     end
 end
 
