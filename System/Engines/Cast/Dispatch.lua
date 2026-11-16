@@ -349,12 +349,13 @@ end
 -- a round trip ago, so a melee spell the client calls in range can come back "Out of range" (2026-11-07, Forever:
 -- Growl refused 8 times at 0.8-1.0 yd inside melee reach while running in at 7 yd/s; each retry 0.5-1 s later
 -- landed). In range only once the player is further inside than they run in a round trip. Both running: the
--- leeway rule (Range.lua) decides instead. Returns the refusal reason, or nil.
+-- leeway rule (Range.lua) decides instead; a walking target gets no leeway, so the hold stays (2026-11-16:
+-- Ravage refused onto spiders walking at 2.5 yd/s). Returns the refusal reason, or nil.
 function E.runnerAtMeleeEdge(ctx, thisUnit)
 	if ctx.maxRange > 5 then return nil end
 	local speed = br.game.GetUnitSpeed("player") or 0
-	if speed <= 0 or (br.game.GetUnitSpeed(thisUnit) or 0) > 0 then return nil end
 	local range = br.functions.range
+	if speed <= 0 or range:getLeeway("player", thisUnit) > 0 then return nil end
 	local centre = range:getCenterDistance("player", thisUnit)
 	if centre == nil then return nil end
 	local inside = range:getMeleeReach("player", thisUnit) - centre
@@ -390,9 +391,15 @@ function E.checkRange(ctx, thisUnit, castType)
 	end
 	-- A harmful spell with no range of its own (a next-swing spell such as Maul) lands only in melee,
 	-- but the game reports it in range at any distance, so measure melee instead.
+	-- Forever's client gives every melee ability range 0 too, so the running-in hold applies here as well
+	-- (2026-11-16: Ravage refused "Out of range" 0.05-0.15 yd inside the melee limit, running in at Prowl speed).
 	if castType ~= "pet" and ctx.hasNoRange and ctx.spellType == "Harmful" then
 		local distance = br.functions.range:getDistance(thisUnit)
-		if distance < 5 then return true end
+		if distance < 5 then
+			local runningIn = E.runnerAtMeleeEdge(ctx, thisUnit)
+			if runningIn then return false, runningIn end
+			return true
+		end
 		return false, string.format("no range of its own: needs melee (distance %.1f)", distance or -1)
 	end
 	-- For pet castType, IsSpellInRange evaluates from the PLAYER's position — not the

@@ -1077,11 +1077,22 @@ local function describeSend(send, now)
 end
 
 -- Where the player and the unit were at each send, for an "Out of range" refusal of it (noteOutOfRange)
+-- " toward" / " away" for a moving unit (facing the other or not), "" standing
+local function heading(unit, other, speed)
+    if speed <= 0 then return "" end
+    local facing = br.functions.unit:getFacing(unit, other)
+    return facing == true and " toward" or facing == false and " away" or ""
+end
 local function rangeState(unit)
     local rangeFns = br.functions.range
-    return ("edge %.2fyd, BR distance %.2fyd, you moving %.1f yd/s, it moving %.1f yd/s"):format(
-        plainNumber(rangeFns:getEdgeDistance("player", unit) or -1), plainNumber(rangeFns:getDistance(unit) or -1),
-        plainNumber(br.game.GetUnitSpeed("player") or 0), plainNumber(br.game.GetUnitSpeed(unit) or 0))
+    local mySpeed, itsSpeed = plainNumber(br.game.GetUnitSpeed("player") or 0), plainNumber(br.game.GetUnitSpeed(unit) or 0)
+    local myReach, itsReach = rangeFns:getCombatReach("player"), rangeFns:getCombatReach(unit)
+    return ("edge %.2fyd (melee edge limit %.2f, reaches %.2f + %.2f), BR distance %.2fyd, you moving %.1f yd/s%s, it moving %.1f yd/s%s, latency %d ms"):format(
+        plainNumber(rangeFns:getEdgeDistance("player", unit) or -1),
+        plainNumber(rangeFns:getMeleeReach("player", unit) - myReach - itsReach), plainNumber(myReach), plainNumber(itsReach),
+        plainNumber(rangeFns:getDistance(unit) or -1),
+        mySpeed, heading("player", unit, mySpeed), itsSpeed, heading(unit, "player", itsSpeed),
+        math.floor(br.functions.misc:getHomeLatency() * 1000 + 0.5))
 end
 local sentRange -- { guid, at, state }: the last send at a unit other than the player
 
