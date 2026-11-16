@@ -304,9 +304,18 @@ local function onName(thisUnit)
     return thisUnit == "player" and "" or (" on " .. unit.name(thisUnit))
 end
 
+-- Fodder: a totem, or anything one average white hit kills. The auto attack takes it; Energy, Rage, a combo point or a
+-- debuff on it is wasted, and nothing damages it, so its ttd reads 999. Health, not type: Ward of Laze is Mechanical
+-- (2026-11-16 13:56: Cleave switched to it and sent Rake).
+local function fodder(thisUnit)
+    if unit.totem(thisUnit) then return true end
+    local maxHealth = unit.healthMax(thisUnit)
+    return type(maxHealth) == "number" and maxHealth > 0 and maxHealth <= unit.weaponDamage("player")
+end
+
 -- Bear filler: another enemy in Swipe's reach without Faerie Fire that will live long enough to matter
 local function faerieFireFiller(thisUnit)
-    return not unit.isUnit(thisUnit, "target") and not unit.totem(thisUnit) and unit.ttd(thisUnit) > 10
+    return not unit.isUnit(thisUnit, "target") and not fodder(thisUnit) and unit.ttd(thisUnit) > 10
         and not debuff.faerieFire.exists(thisUnit, "any") and cast.able.faerieFire(thisUnit)
 end
 
@@ -318,10 +327,10 @@ local function bleeding(thisUnit)
         or debuff.rip.exists(thisUnit, "any") or debuff.pounceBleed.exists(thisUnit, "any")
 end
 
--- No bleeds on it: a mob shown immune to them (unit.bleedImmune), or a totem, which dies to a hit or two and
+-- No bleeds on it: a mob shown immune to them (unit.bleedImmune), or fodder (a totem), which dies to a hit or two and
 -- nothing damages it, so its ttd reads 999 (2026-11-09 fight 105: Rake on a Strength of Earth Totem)
 local function noBleeds(thisUnit)
-    return unit.bleedImmune(thisUnit) or unit.totem(thisUnit)
+    return unit.bleedImmune(thisUnit) or fodder(thisUnit)
 end
 
 -- A Beast or Dragonkin fighting the player that isn't the target (Hibernate)
@@ -1092,12 +1101,12 @@ actionList.CatOpener = function()
     return openerWaits("claw")
 end -- End Action List - Cat Opener
 
--- The enemies in melee fighting you or your group (no totems): a Cat cleave at 2 or 3 of them
+-- The enemies in melee fighting you or your group (no fodder): a Cat cleave at 2 or 3 of them
 local function cleavePack()
     local pack = {}
     for i = 1, #enemies.yards5 do
         local thisUnit = enemies.yards5[i]
-        if not unit.totem(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit) then
+        if not fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit) then
             pack[#pack + 1] = thisUnit
         end
     end
@@ -1538,7 +1547,7 @@ actionList.PreCombat = function()
     local prowlFirst = not inForm and activeForm == "cat" and ui.mode.prowl == 1 and spell.prowl.known()
     -- Faerie Fire Pull: brings the target to you with the debuff already up (Bear or Caster Form)
     if ui.checked("Faerie Fire Pull") and (buff.bearForm.exists() or not (inForm or prowlFirst)) and not buff.prowl.exists()
-        and thisDistance < 30 and unit.enemy("target") and unit.readyToFight() and not unit.totem("target")
+        and thisDistance < 30 and unit.enemy("target") and unit.readyToFight() and not fodder("target")
         and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
@@ -1677,12 +1686,12 @@ actionList.Combat = function()
             return true
         end
     end
-    -- A totem dies to a white hit or two: the auto attack above takes it, no Energy or Rage on it (a combo point on it
+    -- Fodder dies to a white hit or two: the auto attack above takes it, no Energy or Rage on it (a combo point on it
     -- goes with it). 2026-11-13 fight 31: Shred [Opener] on a 5-health Magma Totem.
-    local targetTotem = unit.totem("target")
-    local meleeTotem = inMelee and unit.totem(dyn5)
+    local targetFodder = fodder("target")
+    local meleeFodder = inMelee and fodder(dyn5)
     -- Cat Opener out of Prowl: the first hit on a new target, ahead of Faerie Fire (see openerPending)
-    if activeForm == "cat" and buff.catForm.exists() and inMelee and not targetTotem and not buff.prowl.exists() and openerPending() then
+    if activeForm == "cat" and buff.catForm.exists() and inMelee and not targetFodder and not buff.prowl.exists() and openerPending() then
         if actionList.CatOpener() then
             var.openedGUID = unit.guid("target")
             return true
@@ -1694,7 +1703,7 @@ actionList.Combat = function()
     -- In Cat/Bear the mana is what heals and shifting back need, so it keeps a reserve. Never from Prowl, nor on a
     -- totem: nothing damages it, so its ttd reads 999 (2026-11-09 fight 105: 5 casts on a Strength of Earth Totem).
     if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not buff.prowl.exists()
-        and not unit.totem("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
+        and not fodder("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
             ui.debug("Casting Faerie Fire")
@@ -1702,7 +1711,7 @@ actionList.Combat = function()
         end
     end
     -- Call Action List - Bear Form
-    if activeForm == "bear" and buff.bearForm.exists() and inMelee and not meleeTotem then
+    if activeForm == "bear" and buff.bearForm.exists() and inMelee and not meleeFodder then
         if ui.checked("Bear Opener") and actionList.BearOpener() then return true end
         if actionList.BearForm() then return true end
         -- Faerie Fire filler: when the Bear list had nothing to do, the other enemies Swipe hits (lower
@@ -1716,11 +1725,11 @@ actionList.Combat = function()
         end
     end
     -- Call Action List - Cat Form
-    if activeForm == "cat" and buff.catForm.exists() and inMelee and not meleeTotem then
+    if activeForm == "cat" and buff.catForm.exists() and inMelee and not meleeFodder then
         -- While prowled only the Cat Opener runs, on your target; the Cat list never does (as Druid-TBC): it yields and
         -- tries again next tick, so you keep Prowl until the opener's hit
         if buff.prowl.exists() then
-            if not targetTotem and actionList.CatOpener() then return true end
+            if not targetFodder and actionList.CatOpener() then return true end
             return true
         end
         if actionList.CatForm() then return true end
