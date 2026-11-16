@@ -183,5 +183,5 @@ function SmartQueue:smartQueue()
 end
 
 br.lifecycle:onTick(15, "smart queue", function()
-	if br.functions.misc:isChecked("Smart Queue") then SmartQueue:smartQueue() end
+	if br.functions.misc:isChecked("Smart Queue") then return SmartQueue:smartQueue() end -- a send ends the tick
 end)

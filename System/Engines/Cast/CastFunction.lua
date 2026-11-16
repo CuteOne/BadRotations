@@ -337,7 +337,7 @@ function cast:castQueue()
 				-- Entries hold id, name, target and queuedAt (Readers/combatlog.lua); castType and the
 				-- AoE settings are optional and default like a plain cast.<spell>(target).
 				if br.engines.cast:createCastFunction(entry.target, entry.castType, entry.minUnits, entry.effectRng,
-					entry.id, entry.name) then return end
+					entry.id, entry.name) then return true end
 			end
 		end
 	end
