@@ -117,7 +117,6 @@ function combatLog:common(...)
     end
     --[[Combat Validation]]
     if br.runner ~= nil then
-        local inInstance, instanceType = br.game.IsInInstance()
         if br.engines.enemiesEngine.damaged == nil then
             br.engines.enemiesEngine.damaged = {}
         end
@@ -128,9 +127,11 @@ function combatLog:common(...)
         local currentTime = br.game.GetTime()
         local shouldCleanup = (currentTime - br.engines.enemiesEngine.damagedCleanupTimer) >= 1.0
 
-        if (not inInstance or (instanceType ~= "pvp" and instanceType ~= "arena")) and destination ~= nil
-            and (param == "SPELL_DAMAGE" or param == "SWING_DAMAGE")
-        then
+        -- (the event first: IsInInstance for damage events only, not every event in the log)
+        local isDamage = (param == "SPELL_DAMAGE" or param == "SWING_DAMAGE") and destination ~= nil
+        local inInstance, instanceType
+        if isDamage then inInstance, instanceType = br.game.IsInInstance() end
+        if isDamage and (not inInstance or (instanceType ~= "pvp" and instanceType ~= "arena")) then
             -- Group member pointer set: rebuilt at most once per second to give O(1) lookups below.
             -- Previously two separate O(n) loops over healingEngine.friend ran for every single
             -- damage event in the log. In a 20-person raid that was up to 40 ObjectPointer() calls
@@ -303,7 +304,9 @@ function combatLog:common(...)
     end
     ------------------
     --[[Spell Queues]]
-    if br.functions.misc:getOptionCheck("Queue Casting") then
+    if (param == "SPELL_CAST_FAILED" or param == "SPELL_CAST_SUCCESS" or param == "SPELL_CAST_START")
+        and br.functions.misc:getOptionCheck("Queue Casting")
+    then
         -----------------
         --[[ Cast Failed --> Queue]]
         if param == "SPELL_CAST_FAILED" then
@@ -355,7 +358,7 @@ function combatLog:common(...)
         end
         ------------------
         --[[Queue Casted]]
-        if sourceName ~= nil then
+        if sourceName ~= nil and (param == "SPELL_CAST_SUCCESS" or param == "SPELL_CAST_START") then
             if br.functions.misc:isInCombat("player") and br.functions.unit:GetUnitIsUnit(sourceName, "player") then
                 local info = br.game.C_Spell.GetSpellInfo(spell)
                 local castTime = info and info.castTime or 0
@@ -489,8 +492,8 @@ function combatLog:Druid(...)
     -----------
     -- Kitty ---------------
     --[[ Bleed Recorder --]]
-    if br.game.C_SpecializationInfo.GetSpecialization() == 2 then
-        if source == br.game.UnitGUID("player") then
+    if source == guid then
+        if br.game.C_SpecializationInfo.GetSpecialization() == 2 then
             if destination ~= nil and destination ~= "" then
                 local thisUnit = "target"
                 if br.unlocked then --EWT then
@@ -779,8 +782,8 @@ function combatLog:Rogue(...)
     _,
     spellType = ... -- the event, read once by the dispatcher
     --[[ Bleed Recorder --]]
-    if br.game.C_SpecializationInfo.GetSpecialization() == 1 then
-        if source == br.game.UnitGUID("player") then
+    if source == guid then
+        if br.game.C_SpecializationInfo.GetSpecialization() == 1 then
             if destination ~= nil and destination ~= "" then
                 local thisUnit = "target"
                 if br.unlocked then --EWT then
@@ -857,32 +860,6 @@ function combatLog:Warlock(...) -- 9
     spellName,
     _,
     spellType = ... -- the event, read once by the dispatcher
-    if br.game.C_SpecializationInfo.GetSpecialization() == 2 then
-        -- if source == guid and param == "SPELL_CAST_SUCCESS" then
-        --     -- Hand of Guldan
-        --     if  == 105174 then
-        --         if not br.functions.lastCast.lastCastTable.hog then br.functions.lastCast.lastCastTable.hog = {} end
-        --         if br.lastCast then
-        --             tinsert(br.functions.lastCast.lastCastTable.hog, 1, GetTime())
-        --             if #br.functions.lastCast.lastCastTable.hog == 5 then
-        --                 br.functions.lastCast.lastCastTable.hog[5] = nil
-        --             end
-        --         end
-        --     end
-        --     -- Line CD
-        --     if not br.functions.lastCast.lastCastTable.line_cd then br.functions.lastCast.lastCastTable.line_cd = {} end
-        --     br.functions.lastCast.lastCastTable.line_cd[] = GetTime()
-        -- end
-        -- -- Demonology Manager
-        -- -- Imps are summoned
-        -- if param == "SPELL_SUMMON" and source == guid and ( == 104317 or  == 279910) then
-        --     print("Imp SUMMON")
-        -- end
-        -- -- Other Demons are summoned
-        -- if param == "SPELL_SUMMON" and source == guid and not (spell == 104317 or spell == 279910) then
-        --     print("Demon SUMMON")
-        -- end
-    end
     if br.game.C_SpecializationInfo.GetSpecialization() == 3 then
         -- last Immolate
         if param == "SPELL_CAST_SUCCESS" and spell == 348 then
