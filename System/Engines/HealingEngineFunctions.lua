@@ -140,26 +140,6 @@ function healingEngineFunctions:inLoSHealer()
 	end
 end
 
--- <summary>
--- Ground cast a spell at the provided location. Implements the cast and the mouse click.
--- </summary>
--- <param name="loc">location to cast at: {x,y,z}</param>
--- <param name="SpellID">ID of spell to ground cast</param>
--- <returns>Returns if successfully tried to cast</returns>
-function healingEngineFunctions:castGroundAtLocation(loc, SpellID)
-	-- Check the spot first: the ground's height there, line of sight to it, and nothing standing on it.
-	-- (This used to start the targeting cursor before checking, and left it up when a check failed.)
-	local px, py, pz = br.game.ObjectPosition("player")
-	local _, _, groundZ = br.game.TraceLine(loc.x, loc.y, loc.z + 5, loc.x, loc.y, loc.z - 5, 0x110) -- terrain and WMO
-	if groundZ == nil
-		or br.game.TraceLine(px, py, pz + 2, loc.x, loc.y, loc.z + 1, 0x100010) ~= nil -- line of sight, ignoring M2s
-		or br.game.TraceLine(loc.x, loc.y, loc.z + 4, loc.x, loc.y, loc.z, 0x1) ~= nil -- no M2 on the spot
-	then
-		return false
-	end
-	return br.engines.cast:castAtPosition(loc.x, loc.y, groundZ, SpellID)
-end
-
 br.lifecycle:onTick(75, "healer line of sight", function()
 	if br.functions.misc:isChecked("Healer Line of Sight Indicator") then healingEngineFunctions:inLoSHealer() end
 end)

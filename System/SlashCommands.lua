@@ -559,40 +559,4 @@ local function handler(message, editbox)
 	end
 end
 
--- macro used to gather caster/spell/buff on our actual target
-SLASH_dumpInfo1 = "/dumpinfo"
-local function dumpInfo(msg, editbox)
-	-- find unit in our engines
-	for k, _ in pairs(br.engines.enemiesEngine.enemy) do
-		if br.engines.enemiesEngine.enemy[k].guid == br.game.UnitGUID("target") then
-			_G.targetInfo = {}
-			_G.targetInfo.name = br.game.UnitName("target")
-			local thisUnit = br.engines.enemiesEngine.enemy[k].unit
-			_G.targetInfo.unitID = thisUnit.id
-			local auras = br.game.C_UnitAuras
-			local function auraName(info) return info and info.name end
-			local buff1 = auraName(auras.GetBuffDataByIndex("target", 1))
-			local buff2 = auraName(auras.GetBuffDataByIndex("target", 2))
-			local deBuff1 = auraName(auras.GetDebuffDataByIndex("target", 1))
-			local deBuff2 = auraName(auras.GetDebuffDataByIndex("target", 2))
-			if buff1 then
-				_G.targetInfo.buff1 = buff1
-			end
-			if buff2 then
-				_G.targetInfo.buff2 = buff2
-			end
-			if deBuff1 then
-				_G.targetInfo.deBuff1 = deBuff1
-			end
-			if deBuff2 then
-				_G.targetInfo.deBuff2 = deBuff2
-			end
-			br.game.RunMacroText("/dump targetInfo")
-			_G.targetInfo = {}
-			break
-		end
-	end
-end
-
 br.game.SlashCmdList["BR"] = handler
-br.game.SlashCmdList.dumpInfo = dumpInfo

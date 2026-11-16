@@ -32,7 +32,6 @@ function br.ui:createConfigWindow()
         br.ui:spinner(section, "Notify Not Unlocked", { value = 10, min = 5, max = 60,
             tip = "Will alert you at the set interval when Unlocker is not attached." })
         br.ui:checkbox(section, "Reset Options", { tip = "|cffFF0000 WARNING!|cffFFFFFF Checking this will reset setting on reload!" })
-        br.ui:checkbox(section, "Reset Saved Profiles", { tip = "|cffFF0000 WARNING!|cffFFFFFF Checking this will reset saved profiles on reload!" })
     end
 
     local function callEnemiesEngine()
@@ -48,7 +47,6 @@ function br.ui:createConfigWindow()
             tip = "Interrupt target settings." })
         br.ui:dropdown(section, "Interrupt Mark", { choices = { "|cffffff00Star", "|cffffa500Circle", "|cff800080Diamond", "|cff008000Triangle", "Moon", "|cff0000ffSquare", "|cffff0000Cross", "Skull" }, value = "Skull", checkbox = false,
             tip = "Mark to interrupt if Marked is selected in Interrupt Target." })
-        br.ui:checkbox(section, "Only Known Units", { tip = "Check this to interrupt only on known units using whitelist." })
         -- br.ui:createCheckbox(section, "Crowd Control", "Check to use crowd controls on select units/buffs.")
         expansionOptions("Enemies Engine")
     end
@@ -128,8 +126,6 @@ function br.ui:createConfigWindow()
         --br.ui:createSpinner(section, "Prioritize Debuff", 3, 0, 100, 1, "Check this to give debuffed targets more priority")
         br.ui:checkbox(section, "Ignore Absorbs", { tip = "Check this if you want to ignore absorb shields. If checked, it will add shieldBuffValue/4 to hp. May end up as overheals, disable to save mana." })
         br.ui:checkbox(section, "Incoming Heals", { tip = "If checked, it will add incoming health from other healers to hp. Check this if you want to prevent overhealing units." })
-        br.ui:spinner(section, "Overhealing Cancel", { value = 95,
-            tip = "Set Desired Threshold at which you want to prevent your own casts. CURRENTLY NOT IMPLEMENTED!" })
         br.ui:spinner(section, "Dispel delay", { value = 1.5, min = 0.5, max = 5, step = 0.1,
             tip = "Set desired dispel delay in seconds of debuff duration.\n|cffFF0000Will randomise around the value you set." })
         br.ui:checkbox(section, "Healer Line of Sight Indicator", { tip = "Draws a line to healers. Green In Line of Sight / Red Not In Line of Sight" })

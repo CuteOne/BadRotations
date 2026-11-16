@@ -77,14 +77,6 @@ if not healingEngine.metaTable1 then
 		end
 		return (br.game.GetTime() - healingEngine.groupSizeChangeTime) >= seconds
 	end
-	-- This is for those NPC units that need healing. Compare them against our list of Unit ID's
-	local function SpecialHealUnit(tar)
-		for i = 1, #br.engines.healingEngineCollections.SpecialHealUnitList do
-			if br.functions.unit:getGUID(tar) == br.engines.healingEngineCollections.SpecialHealUnitList[i] then
-				return true
-			end
-		end
-	end
 	-- We are checking if the user has a Debuff we either can not or don't want to heal them
 	local function CheckBadDebuff(tar)
 		-- Debuff records have the same shape on every client; stop at the first empty slot
@@ -415,7 +407,6 @@ if not healingEngine.metaTable1 then
 							end
 						end
 						tinsert(br.engines.healingEngine.friend, SpecialCase)
-						br.engines.healingEngineCollections.SavedSpecialTargets[SpecialTargets[p]] = select(2, br.functions.unit:getGUID(SpecialTargets[p]))
 					end
 				end
 			end
