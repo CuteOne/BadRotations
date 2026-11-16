@@ -43,35 +43,6 @@ local function remember(key, found)
 	return found
 end
 
--- 	-- Failsafe if not cached
--- 	if unit == "player" then
--- 		local auraInfo = C_UnitAuras.GetPlayerAuraBySpellID(spellID)
--- 	    if auraInfo and auraInfo.expirationTime > br.game.GetTime() then return auraInfo end
--- 	end
--- 	local exactSearch = filter ~= nil and br.game.strfind(br.game.strupper(filter), "EXACT")
--- 	if exactSearch then
--- 		for i = 1, 40 do
--- 			-- local buffName, _, _, _, _, _, _, _, _, buffSpellID = br.game.UnitDebuff(unit, i, "player")
--- 			local auraInfo = C_UnitAuras.GetDebuffDataByIndex(unit, i, "PLAYER")
--- 			if auraInfo and auraInfo.spellId == spellID then
--- 				return auraInfo --br.game.UnitDebuff(unit, i, "player")
--- 			end
--- 		end
--- 	else
--- 		if filter ~= nil and br.game.strfind(br.game.strupper(filter), "PLAYER") then
--- 			for i = 1, 40 do
--- 				local auraInfo = C_UnitAuras.GetDebuffDataByIndex(unit, i, "HARMFUL|PLAYER")
--- 				if auraInfo and auraInfo.name == spellName then return auraInfo end
--- 			end
--- 			-- return br.game.AuraUtil.FindAuraByName(spellName, unit, "HARMFUL|PLAYER")
--- 		end
--- 		for i = 1, 40 do
--- 			local auraInfo = C_UnitAuras.GetDebuffDataByIndex(unit, i, "HARMFUL")
--- 			if auraInfo and auraInfo.name == spellName then return auraInfo end
--- 		end
--- 		-- return br.game.AuraUtil.FindAuraByName(spellName, unit, "HARMFUL")
--- 	end
--- end
 local _UnitDebuffID_lock = false
 
 local function findDebuff(unit, spellID, filter)
@@ -388,9 +359,7 @@ function aura:findBuff(unit, spellID, filter)
 		for i = 1, 40 do
 			local auraInfo = br.game.C_UnitAuras.GetBuffDataByIndex(unit, i, "player")
 			if not auraInfo then return nil end
-			if auraInfo.spellId == spellID then
-				return br.game.C_UnitAuras.GetBuffDataByIndex(unit, i)
-			end
+			if auraInfo.spellId == spellID then return auraInfo end
 		end
 	else
 		if filter ~= nil and br.game.strfind(br.game.strupper(filter), "PLAYER") then
@@ -430,23 +399,6 @@ function aura:findByName(spellName, unit, filter)
 	return nil
 end
 
--- function aura:UnitDebuffID(unit, spellID, filter)
--- 	local thisUnit = br.game["ObjectPointer"](unit)
--- 	local spellName = br.functions.spell:getName(spellID)
--- 	-- Check Cache
--- 	if br.functions.misc:isChecked("Cache Debuffs") then
--- 		if br.engines.enemiesEngine.enemy[thisUnit] ~= nil then
--- 			if filter == nil then filter = "player" else filter = br.game["ObjectPointer"](filter) end
--- 			if br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter] ~= nil then
--- 				if br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter][spellID] ~= nil then
--- 					return br.engines.enemiesEngine.enemy[thisUnit].debuffs[filter][spellID](spellID, thisUnit)
--- 				else
--- 					return nil
--- 				end
--- 			end
--- 		end
--- 	end
-
 -- local tick = br.functions.aura:getBaseTickTime("rake")
 function aura:getBaseTickTime(key)
 	return baseTickTimes[key] or 3
@@ -474,38 +426,22 @@ function aura:getBuffDuration(Unit, BuffID, Source)
 end
 
 function aura:getBuffReact(Unit, BuffID, Source)
-	local auraInfo, _, _, _, duration, expire = aura:UnitBuffID(Unit, BuffID, Source)
-	if not auraInfo then return false end
-	if auraInfo.duration then
-		duration = auraInfo.duration
-		expire = auraInfo.expirationTime
-	end
-	if duration ~= nil then
-		return (br.game.GetTime() - (expire - duration)) > 0.5
-	end
-	return false
+	local auraInfo = aura:UnitBuffID(Unit, BuffID, Source)
+	if not (auraInfo and auraInfo.duration) then return false end
+	return (br.game.GetTime() - (auraInfo.expirationTime - auraInfo.duration)) > 0.5
 end
 
 -- if br.functions.aura:getBuffRemain("target",12345) < 3 then
 function aura:getBuffRemain(Unit, BuffID, Source)
-	local auraInfo,_,_,_,_,expires = aura:UnitBuffID(Unit, BuffID, Source)
+	local auraInfo = aura:UnitBuffID(Unit, BuffID, Source)
 	if not auraInfo then return 0 end
-	if auraInfo.expirationTime then
-		return auraInfo.expirationTime - br.game.GetTime()
-	else
-		return (expires - br.game.GetTime()) or 0
-	end
+	return auraInfo.expirationTime - br.game.GetTime()
 end
 
 -- if br.functions.aura:getBuffStacks(138756) > 0 then
 function aura:getBuffStacks(Unit, BuffID, Source)
-	local auraInfo,_,stacks = aura:UnitBuffID(Unit, BuffID, Source)
-	if not auraInfo then return 0 end
-	if auraInfo.applications then
-		return auraInfo.applications
-	else
-		return stacks or 0
- 	end
+	local auraInfo = aura:UnitBuffID(Unit, BuffID, Source)
+	return auraInfo and auraInfo.applications or 0
 end
 
 function aura:getDebuffCount(spellID)
@@ -525,13 +461,8 @@ end
 
 -- if br.functions.aura:getDebuffDuration("target",12345) < 3 then
 function aura:getDebuffDuration(Unit, DebuffID, Source)
-	local auraInfo,_,_,_,duration = aura:UnitDebuffID(Unit, DebuffID, Source)
-	if not auraInfo then return 0 end
-	if auraInfo.duration then
-		return auraInfo.duration * 1
-	else
-		return duration * 1 or 0
-	end
+	local auraInfo = aura:UnitDebuffID(Unit, DebuffID, Source)
+	return auraInfo and auraInfo.duration or 0
 end
 
 -- The unit within range (and in front) with the lowest ("min") or highest ("max") value read(unit)
@@ -584,13 +515,9 @@ end
 
 -- if br.functions.aura:getDebuffRemain("target",12345) < 3 then
 function aura:getDebuffRemain(Unit, DebuffID, Source)
-	local auraInfo,_,_,_,_,expires = aura:UnitDebuffID(Unit, DebuffID, Source)
+	local auraInfo = aura:UnitDebuffID(Unit, DebuffID, Source)
 	if not auraInfo then return 0 end
-	if auraInfo.expirationTime then
-		return auraInfo.expirationTime - br.game.GetTime()
-	else
-		return (expires - br.game.GetTime()) or 0
-	end
+	return auraInfo.expirationTime - br.game.GetTime()
 end
 
 function aura:getDebuffRemainCount(spellID, remain)
@@ -610,19 +537,16 @@ end
 
 -- if br.functions.aura:getDebuffStacks("target",138756) > 0 then
 function aura:getDebuffStacks(Unit, DebuffID, Source)
-	local auraInfo,_,stacks = aura:UnitDebuffID(Unit, DebuffID, Source)
-	if not auraInfo then return 0 end
-	if auraInfo.applications then
-		return auraInfo.applications
-	else
-		return stacks or 0
-	end
+	local auraInfo = aura:UnitDebuffID(Unit, DebuffID, Source)
+	return auraInfo and auraInfo.applications or 0
 end
 
--- TODO: update BL list
+-- The Bloodlust-style haste buff on the player (any in the global list's buffs.bloodLust), or 0
 function aura:getLustID()
-	for _, v in pairs(br.lists.spells.Shared.Shared.buffs["bloodLust"]) do
-		if aura:UnitBuffID("player", v) then return v end
+	local shared = br.lists.spells and br.lists.spells.Shared and br.lists.spells.Shared.Shared
+	local lusts = shared and shared.buffs and shared.buffs.bloodLust
+	for _, buffID in pairs(lusts or {}) do
+		if aura:UnitBuffID("player", buffID) then return buffID end
 	end
 	return 0
 end
@@ -665,13 +589,7 @@ end
 -- True while the player has a Bloodlust-style haste buff: any in the global list's buffs.bloodLust.
 -- if br.functions.aura:hasBloodLust() then
 function aura:hasBloodLust()
-	local shared = br.lists.spells and br.lists.spells.Shared and br.lists.spells.Shared.Shared
-	local lusts = shared and shared.buffs and shared.buffs.bloodLust
-	if lusts == nil then return false end
-	for _, buffID in pairs(lusts) do
-		if aura:UnitBuffID("player", buffID) then return true end
-	end
-	return false
+	return aura:getLustID() ~= 0
 end
 
 -- True when the player's buff from the spell list (by key, e.g. "prowl") is up; false when the
