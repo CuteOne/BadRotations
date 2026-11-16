@@ -1069,6 +1069,8 @@ function settingsManagement:loadSnapshot(dir, parts, label, legacyDir)
 		br.log:warning("No saved " .. label .. " found.")
 		return false
 	end
+	-- What changed since the last save first (the reload reads every file back): the parts not loaded keep it
+	settingsManagement:saveIfLoaded()
 	local profileDir = settingsManagement:checkDirectories(nil, nil, specKey, br.loader.selectedProfileName)
 	local live = { bot = botOptionsPath(), base = baseOptionsPath(specKey), profile = profileDir .. "settings.lua" }
 	for part, data in pairs(files) do writeSettingsFile(live[part], data, label, true) end
