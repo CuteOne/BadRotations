@@ -236,7 +236,7 @@ br.api.build.debuffs = function(debuff, k, v)
         v = currentRank()
         local haste = br.functions.misc:getSpellHaste()
         local hasteMultiplier = 1 + (haste / 100)
-        local baseTickTime = br.functions.aura:getBaseTickTime(v)
+        local baseTickTime = br.functions.aura:getBaseTickTime(k) -- keyed by the list key (rake, rip, ...)
         local hastedTickTime = baseTickTime / hasteMultiplier
         if thisUnit == nil then thisUnit = "target" end
         local auraInfo = br.functions.aura:UnitDebuffID(thisUnit, v, "player") -- your own DoT only
@@ -267,7 +267,7 @@ br.api.build.debuffs = function(debuff, k, v)
         v = currentRank()
         local haste = br.functions.misc:getSpellHaste()
         local hasteMultiplier = 1 + (haste / 100)
-        local baseTickTime = br.functions.aura:getBaseTickTime(v)
+        local baseTickTime = br.functions.aura:getBaseTickTime(k) -- keyed by the list key (rake, rip, ...)
         local hastedTickTime = baseTickTime / hasteMultiplier
         if thisUnit == nil then thisUnit = "target" end
         local auraInfo = br.functions.aura:UnitDebuffID(thisUnit, v, "player") -- your own DoT only

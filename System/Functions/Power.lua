@@ -317,22 +317,22 @@ function power:runesCount(rt, include_death, position)
 	return result
 end
 
+-- Seconds until runeIndex runes are ready: the (runeIndex - ready)-th soonest of those recharging (each rune's own
+-- time, so it holds however many recharge at once). Was the sum of every recharging rune's time (2026-11-16 audit:
+-- 2 ready, 9/8/7/6 s left, ttm(3) read 30, not 6). 0 when enough are ready; the last one's time asked for more.
 function power:runeTimeTill(runeIndex)
-	local runeCDs = {}
-	local runeCount = 0
-	local timeTill = 0
+	local recharging = {}
+	local ready = 0
 	for i = 1, 6 do
-		local start, duration, ready = br.game.GetRuneCooldown(i)
-		if ready then
-			runeCount = runeCount + 1
+		local _, _, isReady = br.game.GetRuneCooldown(i)
+		if isReady then
+			ready = ready + 1
 		else
-			runeCDs[i] = br.functions.power:runeRecharge(i)
+			recharging[#recharging + 1] = br.functions.power:runeRecharge(i)
 		end
 	end
-	if runeCount < runeIndex then
-		for _, v in pairs(runeCDs) do
-			timeTill = timeTill + v
-		end
-	end
-	return timeTill
+	local needed = (runeIndex or 1) - ready
+	if needed <= 0 or #recharging == 0 then return 0 end
+	table.sort(recharging)
+	return recharging[math.min(needed, #recharging)]
 end

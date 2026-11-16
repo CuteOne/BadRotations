@@ -178,11 +178,11 @@ local function Dispel(unit, stacks, buffDuration, buffRemain, buffSpellID, buff)
 	end
 end
 
--- Base tick interval (seconds) for DoTs used by debuff.ticksGainedOnRefresh.
+-- Base tick interval (seconds) of DoTs by spell list key, for debuff.ticksRemain / ticksGainedOnRefresh (3 when not
+-- listed). Moonfire isn't: 3 s on the Classic-era clients, 2 s on Retail.
 local baseTickTimes = {
 	rake = 3,
 	rip = 2,
-	moonfire = 2,
 	moonfireFeral = 2,
 	thrashCat = 3,
 }
