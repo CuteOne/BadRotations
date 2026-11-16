@@ -30,9 +30,14 @@ local function refusalKey(name)
 	return (name:lower():gsub("[^%w]", ""))
 end
 
+local keyOf = {} -- spell ID -> its refusal key: refusals are recorded on most cast attempts, every tick
 local function refusalEntry(spellID)
 	local name = br.functions.spell:getName(spellID)
-	local key = refusalKey(name)
+	local key = spellID and keyOf[spellID]
+	if key == nil then
+		key = refusalKey(name)
+		if spellID and key then keyOf[spellID] = key end
+	end
 	if not key then return nil end
 	local entry = refusals[key]
 	if not entry then
@@ -456,6 +461,17 @@ end
 -- the context (about eight more game calls) is only built for spells that might pass. Same gate,
 -- same refusal record and debug line as the full gate run.
 local precheckCtx = {}
+local knownAt, knownOf = nil, {}
+local function knownThisFrame(spellID)
+	local now = br.game.GetTime()
+	if now ~= knownAt then knownAt = now; br.game.wipe(knownOf) end
+	local known = knownOf[spellID]
+	if known == nil then
+		known = br.functions.spell:isKnown(spellID) and true or false
+		knownOf[spellID] = known
+	end
+	return known
+end
 -- Returns true (and the cooldown it read, for the context) when the spell might pass.
 function E.cooldownPrecheck(spellID, castType, isAbleCheck)
 	if castType == "pet" or E.castTimers == nil then return true end
@@ -467,7 +483,8 @@ function E.cooldownPrecheck(spellID, castType, isAbleCheck)
 	-- The game gives a spell the character doesn't have the GCD as its cooldown, so during the GCD it
 	-- would be refused as GCD_BLOCKED here, before the known gate: say it isn't known (2026-10-26:
 	-- Earth Shock at level 3 went NOT_KNOWN / GCD_BLOCKED by turns in Gate.log)
-	if castType ~= "known" and not br.functions.spell:isKnown(spellID) then
+	-- (a cooldown refusal only, asked once a frame per spell: during the GCD ~40 spells a tick land here)
+	if (reason == "GCD_BLOCKED" or reason == "ON_COOLDOWN") and castType ~= "known" and not knownThisFrame(spellID) then
 		reason, detail = "NOT_KNOWN", "isKnown=false castType=" .. tostring(castType)
 	end
 	E.recordRefusal(spellID, reason, detail)
