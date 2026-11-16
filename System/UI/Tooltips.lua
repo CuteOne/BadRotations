@@ -38,9 +38,8 @@ local types = {
 }
 local function addLine(tooltip, id, type, noEmptyLine)
 	local found = false
-	-- Check if we already added to this tooltip. Happens on the talent frame. Another addon's tooltip may have no
-	-- name (2026-11-16: Kauras's spell tooltip, "attempt to call a nil value"): nothing to look up then
-	local name = tooltip.GetName and tooltip:GetName()
+	-- Check if we already added to this tooltip. Happens on the talent frame. An unnamed tooltip has no lines to look up
+	local name = tooltip:GetName()
 	for i = 1, name and 15 or 0 do
 		local frame = br.game[name .. "TextLeft" .. i]
 		if frame then
