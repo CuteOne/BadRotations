@@ -145,6 +145,14 @@ function C59.chased(range) end
 ---@return nil
 function C59.clearTarget() end
 
+--- Check if the gap to a unit is shrinking (you closing in, or it coming at you), from one ask to the next
+--- ```lua
+--- if unit.closing("target") and cast.able.prowl() then
+--- ```
+---@param thisUnit? string The unit to check
+---@return boolean # True while the gap shrinks; asks in the same frame get the first answer
+function C59.closing(thisUnit) end
+
 --- Get combat time
 ---@return number # Time in combat in seconds
 function C59.combatTime() end
@@ -259,8 +267,27 @@ function C59.fallTime() end
 function C59.fightLength(thisUnit) end
 
 --- Check if player is flying
----@return boolean # True if player is flying
-function C59.flying() end
+--- Check if a fleeing target has got away from melee: fled out of melee for 2 sec within 30 yd, so finish it
+--- from range. Holds until it dies, stops fleeing in melee range or you ask about another unit.
+--- ```lua
+--- local gone, waiting = unit.fleeingAway("target")
+--- ```
+---@param thisUnit? string The unit to check
+---@return boolean # True once it has got away
+---@return boolean # True while the 2 sec wait runs
+function C59.fleeingAway(thisUnit) end
+
+--- Start unit.fleeingAway's wait over (you got into reach some other way, a charge say)
+---@return nil
+function C59.fleeingAwayRestart() end
+
+--- Check if a unit isn't worth an ability: a totem, or anything one average white hit kills
+--- ```lua
+--- if not unit.fodder("target") and cast.able.rake("target") then
+--- ```
+---@param thisUnit? string The unit to check
+---@return boolean # True when the auto attack should take it
+function C59.fodder(thisUnit) end
 
 --- Get current shapeshift form
 ---@return number # Current shapeshift form ID
@@ -496,6 +523,16 @@ function C59.name(thisUnit) end
 --- Get time out of combat
 ---@return number # Time out of combat in seconds
 function C59.ooCombatTime() end
+
+--- Check if a target is out of melee reach (up on a ledge or pillar): in combat, 8-30 yd away and 4+ yd above or
+--- below you, after 3 sec of you moving without getting a yard closer while it stands still
+--- ```lua
+--- local dist = unit.outOfReach("target")
+--- ```
+---@param thisUnit? string The unit to check
+---@return number|nil # Its distance while out of reach, else nil
+---@return number|nil # The height gap
+function C59.outOfReach(thisUnit) end
 
 --- Check if player is outdoors
 ---@return boolean # True if player is outdoors

@@ -789,6 +789,23 @@ function unit:isChased(radius)
 	return false
 end
 
+-- True while the gap from the player to thisUnit shrinks from one ask to the next (you closing in, or it coming at
+-- you); asks within the same frame get the first answer. Keeps the last gap per GUID (forgets all past 200).
+-- if br.functions.unit:isClosing("target") then
+local closingGaps = { n = 0 }
+function unit:isClosing(thisUnit)
+	local guid = unit:getUnitGUID(thisUnit)
+	if guid == nil then return false end
+	if closingGaps.n > 200 then closingGaps = { n = 0 } end
+	local now, dist = br.game.GetTime(), br.functions.range:getDistance("player", thisUnit) or 99
+	local last = closingGaps[guid]
+	if last ~= nil and last.at == now then return last.closing end
+	if last == nil then closingGaps.n = closingGaps.n + 1 end
+	local closing = last ~= nil and now - last.at < 1 and dist < last.dist - 0.05
+	closingGaps[guid] = { dist = dist, at = now, closing = closing }
+	return closing
+end
+
 -- True when the unit is of that creature type: "beast", "dragonkin", "demon", "elemental", "undead",
 -- "humanoid", "critter", "totem", "nonCombatPet", "wildPet" or "aberration".
 -- if br.functions.unit:isCreatureType("target", "beast") then
@@ -1084,6 +1101,55 @@ function unit:isFleeingFrom(thisUnit, fromUnit)
 	return unit:getFacing(thisUnit, fromUnit) == false and unit:getFacing(fromUnit, thisUnit) == true
 end
 
+-- A wait not asked about for this long was cut off (the caller had something else to do): it starts over
+local WAIT_GAP = 1
+-- Farthest a melee player still finishes a fleeing or out-of-reach target from range (Wrath, Moonfire, a bow)
+local REACH_MAX = 30
+
+-- A target fleeing at low health runs at your speed, so a melee player can't catch it. True once thisUnit has fled
+-- out of melee for FLEE_WAIT seconds within REACH_MAX yards, and from then on until it dies, stops fleeing in melee
+-- range, or another unit is asked about; the second result is true while the wait runs. Tracks one unit at a time.
+-- local gone, waiting = br.functions.unit:isFleeingAway("target")
+local FLEE_WAIT = 2
+local fleeWait
+function unit:isFleeingAway(thisUnit)
+	local guid = br.functions.combat:isInCombat("player") and unit:GetUnitExists(thisUnit)
+		and not unit:GetUnitIsDeadOrGhost(thisUnit) and unit:getUnitGUID(thisUnit) or nil
+	local f = fleeWait
+	if guid == nil then
+		fleeWait = nil
+		return false, false
+	end
+	if f ~= nil and f.guid == guid and f.out then return true, false end
+	local dist = br.functions.range:getDistance("player", thisUnit)
+	if unit:isFleeing(thisUnit) ~= "flee" or dist < 5 or dist > REACH_MAX then
+		fleeWait = nil
+		return false, false
+	end
+	local now = br.game.GetTime()
+	if f == nil or f.guid ~= guid or now - f.last > WAIT_GAP then
+		fleeWait = { guid = guid, since = now, last = now }
+		return false, true
+	end
+	f.last = now
+	f.out = now - f.since >= FLEE_WAIT
+	return f.out, not f.out
+end
+
+-- Start isFleeingAway's wait over (you got into reach some other way, a charge say)
+function unit:restartFleeingAway()
+	fleeWait = nil
+end
+
+-- True for a unit not worth an ability: a totem, or anything one average white hit kills (a ward can be Mechanical,
+-- so health, not type). The auto attack takes it.
+-- if not br.functions.unit:isFodder("target") then
+function unit:isFodder(thisUnit)
+	if br.engines.enemiesEngineFunctions:isTotem(thisUnit) then return true end
+	local maxHealth = unit:getHealthMax(thisUnit)
+	return type(maxHealth) == "number" and maxHealth > 0 and maxHealth <= unit:getWeaponDamage("player")
+end
+
 -- True while the player is in a party or raid
 function unit:isInGroup()
 	return br.game.IsInGroup() == true
@@ -1101,6 +1167,42 @@ function unit:isNotSelectable(thisUnit)
 	if not (flag and br.game.UnitFlags) then return false end
 	local flags = br.game.UnitFlags(thisUnit)
 	return type(flags) == "number" and br.game.bit.band(flags, flag) ~= 0
+end
+
+-- A target a melee player can't get to (up on a ledge or pillar): in combat, beyond REACH_BACK yards and REACH_UP
+-- yards above or below you, after REACH_WAIT seconds of you moving without the gap closing by a yard while it stands
+-- still. Holds until it comes within REACH_BACK, flees, goes beyond REACH_MAX or another unit is asked about. Returns
+-- the distance and the height gap while out of reach, else nil. Tracks one unit at a time.
+-- local dist, rise = br.functions.unit:isOutOfReach("target")
+local REACH_WAIT, REACH_BACK, REACH_UP = 3, 8, 4
+local reachWait
+function unit:isOutOfReach(thisUnit)
+	local guid = br.functions.combat:isInCombat("player") and unit:GetUnitExists(thisUnit) and unit:getUnitGUID(thisUnit) or nil
+	local dist = guid and br.functions.range:getDistance("player", thisUnit)
+	if dist == nil or dist < REACH_BACK or dist > REACH_MAX or unit:isFleeing(thisUnit) then
+		reachWait = nil
+		return nil
+	end
+	local now, r = br.game.GetTime(), reachWait
+	if r == nil or r.guid ~= guid then
+		reachWait = { guid = guid, best = dist, tried = 0, last = now }
+		return nil
+	end
+	if not r.out then
+		if now - r.last > WAIT_GAP then r.best, r.tried, r.last = dist, 0, now end
+		local _, _, pz = unit:GetObjectPosition("player")
+		local _, _, tz = unit:GetObjectPosition(thisUnit)
+		local rise = pz and tz and math.abs(tz - pz) or 0
+		if dist < r.best - 1 or rise < REACH_UP or br.functions.misc:isMoving(thisUnit) then
+			-- closing in, on level ground, or it's moving (coming round to you): the wait starts over from here
+			r.best, r.tried = dist, 0
+		elseif br.functions.misc:isMoving("player") then
+			r.tried = r.tried + (now - r.last)
+		end
+		r.last, r.rise = now, rise
+		r.out = r.tried >= REACH_WAIT
+	end
+	return r.out and dist or nil, r.rise
 end
 
 function unit:isOnTaxi(Unit)

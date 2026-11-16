@@ -191,6 +191,15 @@ br.api.build.unit = function(api)
         return br.functions.unit:clearTarget()
     end
 
+    --- Check if the gap to a unit is shrinking (you closing in, or it coming at you), from one ask to the next
+    -- @function unit.closing
+    -- @param thisUnit The unit to check
+    -- @return boolean True while the gap shrinks; asks in the same frame get the first answer
+    -- @usage if unit.closing("target") and cast.able.prowl() then
+    unit.closing = function(thisUnit)
+        return br.functions.unit:isClosing(thisUnit)
+    end
+
     --- Get combat time
     -- @function unit.combatTime
     -- @return number Time in combat in seconds
@@ -395,10 +404,37 @@ br.api.build.unit = function(api)
     end
 
     --- Check if player is flying
+    --- Check if a fleeing target has got away from melee: fled out of melee for 2 sec within 30 yd, so finish it
+    -- from range. Holds until it dies, stops fleeing in melee range or you ask about another unit.
+    -- @function unit.fleeingAway
+    -- @param thisUnit The unit to check
+    -- @return boolean True once it has got away
+    -- @return boolean True while the 2 sec wait runs
+    -- @usage local gone, waiting = unit.fleeingAway("target")
+    unit.fleeingAway = function(thisUnit)
+        return br.functions.unit:isFleeingAway(thisUnit)
+    end
+
+    --- Start unit.fleeingAway's wait over (you got into reach some other way, a charge say)
+    -- @function unit.fleeingAwayRestart
+    -- @return nil
+    unit.fleeingAwayRestart = function()
+        return br.functions.unit:restartFleeingAway()
+    end
+
     -- @function unit.flying
     -- @return boolean True if player is flying
     unit.flying = function()
         return br.functions.misc:isFlying()
+    end
+
+    --- Check if a unit isn't worth an ability: a totem, or anything one average white hit kills
+    -- @function unit.fodder
+    -- @param thisUnit The unit to check
+    -- @return boolean True when the auto attack should take it
+    -- @usage if not unit.fodder("target") and cast.able.rake("target") then
+    unit.fodder = function(thisUnit)
+        return br.functions.unit:isFodder(thisUnit)
     end
 
     --- Get current shapeshift form
@@ -789,6 +825,17 @@ br.api.build.unit = function(api)
     -- @return number Time out of combat in seconds
     unit.ooCombatTime = function()
         return br.functions.combat:getOoCTime()
+    end
+
+    --- Check if a target is out of melee reach (up on a ledge or pillar): in combat, 8-30 yd away and 4+ yd above or
+    -- below you, after 3 sec of you moving without getting a yard closer while it stands still
+    -- @function unit.outOfReach
+    -- @param thisUnit The unit to check
+    -- @return number|nil Its distance while out of reach, else nil
+    -- @return number|nil The height gap
+    -- @usage local dist = unit.outOfReach("target")
+    unit.outOfReach = function(thisUnit)
+        return br.functions.unit:isOutOfReach(thisUnit)
     end
 
     --- Check if player is outdoors

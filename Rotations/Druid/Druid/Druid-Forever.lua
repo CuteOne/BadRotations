@@ -321,17 +321,9 @@ local function onName(thisUnit)
     return thisUnit == "player" and "" or (" on " .. unit.name(thisUnit))
 end
 
--- Fodder: a totem, or anything one average white hit kills (Ward of Laze is Mechanical, so health, not type).
--- The auto attack takes it; abilities and debuffs on it are wasted.
-local function fodder(thisUnit)
-    if unit.totem(thisUnit) then return true end
-    local maxHealth = unit.healthMax(thisUnit)
-    return type(maxHealth) == "number" and maxHealth > 0 and maxHealth <= unit.weaponDamage("player")
-end
-
 -- Bear filler: another enemy in Swipe's reach without Faerie Fire that will live long enough to matter
 local function faerieFireFiller(thisUnit)
-    return not unit.isUnit(thisUnit, "target") and not fodder(thisUnit) and unit.ttd(thisUnit) > 10
+    return not unit.isUnit(thisUnit, "target") and not unit.fodder(thisUnit) and unit.ttd(thisUnit) > 10
         and not debuff.faerieFire.exists(thisUnit, "any") and cast.able.faerieFire(thisUnit)
 end
 
@@ -343,7 +335,7 @@ end
 
 -- No bleeds on it: a mob shown immune to them, or fodder
 local function noBleeds(thisUnit)
-    return unit.bleedImmune(thisUnit) or fodder(thisUnit)
+    return unit.bleedImmune(thisUnit) or unit.fodder(thisUnit)
 end
 
 -- A Beast or Dragonkin fighting the player that isn't the target (Hibernate)
@@ -381,71 +373,6 @@ end
 -- " [why]" for a debug line
 local function tag(why) return type(why) == "string" and (" [" .. why .. "]") or "" end
 
--- A target you can't get to in melee (up on a ledge or pillar): in combat, beyond REACH_BACK yards and REACH_UP yards
--- above or below you, after REACH_WAIT seconds of you moving without the gap closing by a yard while it stands still.
--- Fought from range until it comes within REACH_BACK or the target changes. Not beyond REACH_MAX (out of spell range
--- too) and not while it flees. Returns the distance and height gap when out of reach, else nil.
-local REACH_WAIT, REACH_BACK, REACH_MAX, REACH_UP = 3, 8, 30, 4
--- A wait not asked about for this long was cut off (something came into melee): it starts over
-local WAIT_GAP = 1
-local function outOfReach(thisUnit)
-    local guid = unit.inCombat() and unit.exists(thisUnit) and unit.guid(thisUnit) or nil
-    local dist = guid and unit.distance(thisUnit)
-    if dist == nil or dist < REACH_BACK or dist > REACH_MAX or unit.isFleeing(thisUnit) then
-        var.reach = nil
-        return nil
-    end
-    local now, r = util.time(), var.reach
-    if r == nil or r.guid ~= guid then
-        var.reach = { guid = guid, best = dist, tried = 0, last = now }
-        return nil
-    end
-    if not r.out then
-        if now - r.last > WAIT_GAP then r.best, r.tried, r.last = dist, 0, now end
-        local _, _, pz = unit.position("player")
-        local _, _, tz = unit.position(thisUnit)
-        local rise = pz and tz and math.abs(tz - pz) or 0
-        if dist < r.best - 1 or rise < REACH_UP or unit.moving(thisUnit) then
-            -- closing in, on level ground, or it's moving (coming round to you): the wait starts over from here
-            r.best, r.tried = dist, 0
-        elseif unit.moving("player") then
-            r.tried = r.tried + (now - r.last)
-        end
-        r.last, r.rise = now, rise
-        r.out = r.tried >= REACH_WAIT
-    end
-    return r.out and dist or nil, r.rise
-end
-
--- A target fleeing at low health runs at your speed, so Bear or Cat can't catch it. Once it has fled out of melee for
--- FLEE_WAIT seconds within REACH_MAX yards, finish it from range and stay out of form for it until it dies or the
--- target changes. Returns true while that holds, and as second result true while the wait runs (so a player
--- already out of form isn't shifted back just before it ends).
-local FLEE_WAIT = 2
-local function fleeChase(thisUnit)
-    local guid = unit.inCombat() and unit.exists(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.guid(thisUnit) or nil
-    local f = var.flee
-    if guid == nil then
-        var.flee = nil
-        return false, false
-    end
-    if f ~= nil and f.guid == guid and f.out then return true, false end
-    local dist = unit.distance(thisUnit)
-    if unit.isFleeing(thisUnit) ~= "flee" or dist < 5 or dist > REACH_MAX then
-        var.flee = nil
-        return false, false
-    end
-    local now = util.time()
-    -- a new target, or a wait not asked about for WAIT_GAP (runRotation skips it while the target is out of reach)
-    if f == nil or f.guid ~= guid or now - f.last > WAIT_GAP then
-        var.flee = { guid = guid, since = now, last = now }
-        return false, true
-    end
-    f.last = now
-    f.out = now - f.since >= FLEE_WAIT
-    return f.out, not f.out
-end
-
 --------------------
 --- Action Lists ---
 --------------------
@@ -482,7 +409,8 @@ local function shiftBackCost()
 end
 
 -- The toggle's forms that have a shapeshift spell
-local SHAPE_FORMS = { bear = "bearForm", cat = "catForm", moonkin = "moonkinForm" }
+local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { key = "catForm", name = "Cat Form" },
+    moonkin = { key = "moonkinForm", name = "Moonkin Form" } }
 
 -- Action List - Forms: Aquatic and Travel Form out of combat, then the form the Forms toggle picks.
 -- Runs after Buffs, Defensive and Utility, so a buff or heal that needs Caster Form goes first; the
@@ -527,10 +455,10 @@ actionList.Forms = function()
     -- Out of combat with no enemy in aggro range, stay out of form while you still want a heal (no shift per heal)
     if not unit.inCombat() and not unit.anyInAggroRange() and healWanted() then return false end
     -- Bear, Cat or Moonkin Form
-    local formKey = SHAPE_FORMS[activeForm]
-    if formKey and cast.able[formKey]() and not buff[formKey].exists() then
-        if cast[formKey]() then
-            ui.debug("Casting " .. spell[formKey].name())
+    local shape = SHAPE_FORMS[activeForm]
+    if shape and cast.able[shape.key]() and not buff[shape.key].exists() then
+        if cast[shape.key]() then
+            ui.debug("Casting " .. shape.name)
             return true
         end
     end
@@ -1058,7 +986,7 @@ local function cleavePack()
     local pack = {}
     for i = 1, #enemies.yards5 do
         local thisUnit = enemies.yards5[i]
-        if not fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit) then
+        if not unit.fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit) then
             pack[#pack + 1] = thisUnit
         end
     end
@@ -1396,27 +1324,11 @@ end -- End Action List - Caster Form
 
 -- Yards outside the nearest aggro radius at which Prowl goes up, and how near a neutral or tagged target first (see PreCombat)
 local PROWL_LEAD, PROWL_NEUTRAL = 1, 8
--- True while the gap to thisUnit shrinks from one tick to the next (a mob you walk away from or past needs no Prowl);
--- a second ask in the same tick gets the first's answer
-local function closingOn(thisUnit)
-    local guid = unit.guid(thisUnit)
-    if guid == nil then return false end
-    local gaps = var.prowlGaps
-    if gaps == nil or gaps.n > 200 then gaps = { n = 0 } var.prowlGaps = gaps end
-    local now, dist = util.time(), unit.distance(thisUnit) or 99
-    local last = gaps[guid]
-    if last ~= nil and last.at == now then return last.closing end
-    if last == nil then gaps.n = gaps.n + 1 end
-    local closing = last ~= nil and now - last.at < 1 and dist < last.dist - 0.05
-    gaps[guid] = { dist = dist, at = now, closing = closing }
-    return closing
-end
-
 -- A neutral or tagged mob doesn't notice you coming: Prowl only for your target, at PROWL_NEUTRAL yards, closing in
 local function prowlForQuietTarget()
     if not unit.exists("target") or not unit.canAttack("target") or unit.deadOrGhost("target") then return false end
     if not (unit.reaction("target") == 4 or unit.tapDenied("target")) then return false end
-    return (unit.distance("target") or 99) < PROWL_NEUTRAL and closingOn("target")
+    return (unit.distance("target") or 99) < PROWL_NEUTRAL and unit.closing("target")
 end
 
 -- Always Prowl before attacking if possible: your target in melee range out of combat (not a player) gets Prowl first,
@@ -1450,7 +1362,7 @@ actionList.PreCombat = function()
     -- Prowl just before a hostile mob you're closing on would notice you: PROWL_LEAD yards outside its aggro radius
     -- (Prowl slows you). Neutral and tagged targets: prowlForQuietTarget.
     if canProwl and cast.able.prowl("player") and not unit.resting()
-        and (unit.anyInAggroRange(PROWL_LEAD, 40, true, closingOn) or prowlForQuietTarget())
+        and (unit.anyInAggroRange(PROWL_LEAD, 40, true, unit.closing) or prowlForQuietTarget())
     then
         if cast.prowl("player") then
             ui.debug("Casting Prowl [Precombat]")
@@ -1463,7 +1375,7 @@ actionList.PreCombat = function()
     local prowlFirst = not inForm and activeForm == "cat" and ui.mode.prowl == 1 and spell.prowl.known()
     -- Faerie Fire Pull: brings the target to you with the debuff already up (Bear or Caster Form)
     if ui.checked("Faerie Fire Pull") and (buff.bearForm.exists() or not (inForm or prowlFirst)) and not buff.prowl.exists()
-        and thisDistance < 30 and unit.enemy("target") and unit.readyToFight() and not fodder("target")
+        and thisDistance < 30 and unit.enemy("target") and unit.readyToFight() and not unit.fodder("target")
         and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
@@ -1577,8 +1489,8 @@ actionList.Combat = function()
     -- Feral Charge (Bear) to engage
     if bearChargeEngage("") then return true end
     -- Fodder: the auto attack above takes it, no Energy or Rage on it
-    local targetFodder = fodder("target")
-    local meleeFodder = inMelee and fodder(dyn5)
+    local targetFodder = unit.fodder("target")
+    local meleeFodder = inMelee and unit.fodder(dyn5)
     -- Cat Opener out of Prowl: the first hit on a new target, ahead of Faerie Fire (see openerPending)
     if activeForm == "cat" and buff.catForm.exists() and inMelee and not targetFodder and not buff.prowl.exists() and openerPending() then
         if actionList.CatOpener() then
@@ -1590,7 +1502,7 @@ actionList.Combat = function()
     -- Faerie Fire: any form on Forever, anyone's counts. Target only; in Cat/Bear above the mana reserve (heals and
     -- shifting back need it). Never from Prowl or on fodder.
     if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not buff.prowl.exists()
-        and not fodder("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
+        and not unit.fodder("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
             ui.debug("Casting Faerie Fire")
@@ -1702,26 +1614,25 @@ local function runRotation()
     -- (Cat or Bear picked on the toggle stays in form and chases)
     local meleeForm = activeForm == "bear" or activeForm == "cat"
     local fleeForm = ui.mode.forms == 1 and meleeForm
-    if not meleeForm then var.reach = nil end
-    if not fleeForm then var.flee = nil end
-    -- Out of reach (see outOfReach): Bear or Cat hands over to Caster Form while nothing is in melee with you and
+    if not fleeForm then unit.fleeingAwayRestart() end
+    -- Out of reach (unit.outOfReach): Bear or Cat hands over to Caster Form while nothing is in melee with you and
     -- mana may go on Wrath or Moonfire; back to the toggle's form once the target comes near
     local reachDist, reachRise
-    if meleeForm and #enemies.yards5 == 0 then reachDist, reachRise = outOfReach("target") end
+    if meleeForm and #enemies.yards5 == 0 then reachDist, reachRise = unit.outOfReach("target") end
     local reachSwap = false
     if reachDist and (spendOnDamage("wrath", "target") or spendOnDamage("moonfire", "target")) then
         activeForm = casterForm()
         reachSwap = true
         if not var.reachSaid then
-            ui.debug(("Out of reach: %s %.0f yd, %.0f yd up or down, no closer in %d s of moving, fighting from range"):format(
-                unit.name("target") or "target", reachDist, reachRise or 0, REACH_WAIT))
+            ui.debug(("Out of reach: %s %.0f yd, %.0f yd up or down, no closer while you moved, fighting from range"):format(
+                unit.name("target") or "target", reachDist, reachRise or 0))
             var.reachSaid = true
         end
     elseif var.reachSaid then
         ui.debug("Back in reach")
         var.reachSaid = nil
     end
-    -- A fleeing target (see fleeChase): out of Cat or Bear while no other enemy is in melee with you; Cat tries Feral
+    -- A fleeing target (unit.fleeingAway): out of Cat or Bear while no other enemy is in melee with you; Cat tries Feral
     -- Charge (Cat) first once it's 8+ yd ahead
     var.fleeChase = false
     local fleeWaiting = false
@@ -1730,10 +1641,11 @@ local function runRotation()
         for i = 1, #enemies.yards5 do
             if not unit.isUnit(enemies.yards5[i], "target") then othersInMelee = true break end
         end
-        local chase, waiting = fleeChase("target")
+        local chase, waiting = unit.fleeingAway("target")
         -- Feral Charge (Cat) can reach it: the charge goes first, staying in Cat, and the wait starts over
         if chase and activeForm == "cat" and catChargeReady("target") then
-            chase, waiting, var.flee = false, false, nil
+            chase, waiting = false, false
+            unit.fleeingAwayRestart()
         end
         local canSpend = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
         var.fleeChase = not othersInMelee and chase and canSpend and true or false
@@ -1745,10 +1657,10 @@ local function runRotation()
     var.rangeTarget = reachSwap or fleeWaiting or var.fleeChase or false
     if var.fleeChase then
         activeForm = casterForm()
-        if var.fleeSaid ~= var.flee.guid then
-            ui.debug(("Fleeing: %s %.0f yd, out of melee for %d s, finishing it from range"):format(
-                unit.name("target") or "target", unit.distance("target"), FLEE_WAIT))
-            var.fleeSaid = var.flee.guid
+        if var.fleeSaid ~= unit.guid("target") then
+            ui.debug(("Fleeing: %s %.0f yd, got away from melee, finishing it from range"):format(
+                unit.name("target") or "target", unit.distance("target")))
+            var.fleeSaid = unit.guid("target")
         end
     end
 
