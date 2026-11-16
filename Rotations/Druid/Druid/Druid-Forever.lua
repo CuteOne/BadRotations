@@ -252,7 +252,7 @@ end
 local BUFF_EARLY_SHARE = 0.5
 local function buffShare()
     if inForm or buff.moonkinForm.exists() then return nil end
-    if activeForm == "cat" or activeForm == "bear" or var.travelBack then return BUFF_EARLY_SHARE end
+    if activeForm == "cat" or activeForm == "bear" or var.travelMode then return BUFF_EARLY_SHARE end
     return nil
 end
 
@@ -284,7 +284,7 @@ end
 -- every caster spell, Moonkin blocks heals). free: Clearcasting pays for it; emergency: leave even without the mana
 -- to shift back. After leaving for a heal, Forms waits HEAL_SHIFT_HOLD for it to go out.
 -- While travelling, only a heal at the Healing Touch threshold leaves the form; the rest waits until you stop.
--- A Travel Form left out of combat is shifted back into once you move on (var.travelBack).
+-- A Travel Form left out of combat puts BR in travelling mode (var.travelMode, see Forms): back to it once you move on.
 local HEAL_SHIFT_HOLD = 1.5
 local function casterCast(spellKey, thisUnit, label, free, emergency, isHeal)
     if inForm or (isHeal and buff.moonkinForm.exists()) then
@@ -292,7 +292,7 @@ local function casterCast(spellKey, thisUnit, label, free, emergency, isHeal)
         local fromTravel = buff.travelForm.exists() and not unit.inCombat()
         local left = unit.cancelFormFor(spell[spellKey], free, emergency)
         if left and isHeal then var.leftFormForHealAt = util.time() end
-        if left and fromTravel then var.travelBack = true end
+        if left and fromTravel then var.travelMode = true end
         return left
     end
     if cast[spellKey](thisUnit) then
@@ -395,10 +395,40 @@ end -- End Action List - Buffs
 -- Swimming where Aquatic Form fits: the option on, no mob within its aggro radius + lead, and no live hostile target
 -- within AQUATIC_TARGET + lead yards. lead: AQUATIC_LEAD to shift in, 0 to stay in (the gap stops flip-flopping).
 local AQUATIC_TARGET, AQUATIC_LEAD = 30, 5
+-- Your target is a live hostile within yards: you're going to fight it (a corpse you looted doesn't count)
+local function hostileTargetWithin(yards)
+    return unit.valid("target") and not unit.deadOrGhost("target") and not unit.friend("target")
+        and (unit.distance("target") or 99) < yards
+end
 local function aquaticSwim(lead)
     if not (ui.checked("Aquatic Form") and unit.swimming()) or unit.anyInAggroRange(lead) then return false end
-    return not (unit.valid("target") and not unit.deadOrGhost("target") and not unit.friend("target")
-        and (unit.distance("target") or 99) < AQUATIC_TARGET + lead)
+    return not hostileTargetWithin(AQUATIC_TARGET + lead)
+end
+
+-- A Travel or Aquatic Form BR sent shows within this many seconds; one that shows without a send is yours
+local TRAVEL_SENT_WINDOW = 2
+-- Travel or Aquatic Form, sent by BR (recorded, so it isn't taken for yours)
+local function castTravelForm(key, label)
+    if cast[key]() then
+        var.travelSent = { key = key, at = util.time() }
+        ui.debug("Casting " .. label)
+        return true
+    end
+    return false
+end
+
+-- Travelling mode (var.travelMode): you shifted into Travel or Aquatic Form yourself, or BR left one for a cast out of
+-- combat. BR keeps you in the one for the ground under you: Travel on land, Aquatic in water (at the surface too: you
+-- drift in and out), and never shifts into the Forms toggle's form meanwhile. Ends in combat (see runRotation).
+local function travelForms()
+    if unit.swimming() then
+        if not (spell.aquaticForm.known() and unit.moving()) or buff.aquaticForm.exists() or not cast.able.aquaticForm() then return false end
+        if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.aquaticForm) end
+        return castTravelForm("aquaticForm", "Aquatic Form [travelling]")
+    end
+    if not unit.moving() or unit.falling() or buff.travelForm.exists() or not cast.able.travelForm() then return false end
+    if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.travelForm) end
+    return castTravelForm("travelForm", "Travel Form [travelling]")
 end
 
 -- The mana to shift back into the toggle's Cat or Bear Form after Aquatic or Travel Form
@@ -416,6 +446,8 @@ local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { k
 -- Runs after Buffs, Defensive and Utility, so a buff or heal that needs Caster Form goes first; the
 -- toggle's form waits out the GCD and any cast so it doesn't shift in just before one of those leaves again.
 actionList.Forms = function()
+    -- Travelling mode: the travel forms only, never the toggle's form
+    if var.travelMode and not unit.inCombat() then return travelForms() end
     -- Aquatic Form: only under water (breath bar up); keepAquatic below holds it while you swim on
     if not unit.inCombat() and aquaticSwim(AQUATIC_LEAD) and unit.breathBar() and cast.able.aquaticForm()
         and not buff.aquaticForm.exists() and not buff.prowl.exists() and unit.moving() and unit.movingTime() > 2
@@ -424,13 +456,10 @@ actionList.Forms = function()
         if buff.catForm.exists() or buff.bearForm.exists() or buff.travelForm.exists() or buff.moonkinForm.exists() then
             if unit.cancelFormFor(spell.aquaticForm) then return true end
         end
-        if cast.aquaticForm() then
-            ui.debug("Casting Aquatic Form")
-            return true
-        end
+        if castTravelForm("aquaticForm", "Aquatic Form") then return true end
     end
-    -- Travel Form (the option, or back into the Travel Form BR left for a cast: var.travelBack)
-    if (ui.checked("Travel Form") or var.travelBack) and not unit.inCombat() and not unit.mounted()
+    -- Travel Form (the option)
+    if ui.checked("Travel Form") and not unit.inCombat() and not unit.mounted()
         and not unit.swimming() and not unit.falling() and cast.able.travelForm()
         and not buff.travelForm.exists() and not buff.prowl.exists()
         and unit.moving() and unit.movingTime() > 2 and not unit.anyInAggroRange()
@@ -438,11 +467,7 @@ actionList.Forms = function()
         if buff.catForm.exists() or buff.bearForm.exists() or buff.moonkinForm.exists() then
             if unit.cancelFormFor(spell.travelForm) then return true end
         end
-        if cast.travelForm() then
-            ui.debug("Casting Travel Form" .. (var.travelBack and " [back after a cast]" or ""))
-            var.travelBack = nil
-            return true
-        end
+        if castTravelForm("travelForm", "Travel Form") then return true end
     end
     -- Form from the Forms toggle
     local keepAquatic = buff.aquaticForm.exists() and aquaticSwim(0)
@@ -1582,14 +1607,21 @@ local function runRotation()
     -- The form the Forms toggle picks, and whether a form that blocks caster spells is up
     activeForm = resolveForm()
     inForm = buff.catForm.exists() or buff.bearForm.exists() or buff.travelForm.exists() or buff.aquaticForm.exists()
-    -- Out of combat on the move in Travel or Aquatic Form (casterCast waits for you to stop). The Travel Form BR left
-    -- (var.travelBack) is forgotten in combat, mounted, or in another form (not on Travel Form: it shows a moment
-    -- after the cancel)
+    -- Out of combat on the move in Travel or Aquatic Form (casterCast waits for you to stop)
     travelling = not unit.inCombat() and unit.moving() and (buff.travelForm.exists() or buff.aquaticForm.exists())
-    if unit.inCombat() or unit.mounted() or buff.catForm.exists() or buff.bearForm.exists()
-        or buff.moonkinForm.exists() or buff.aquaticForm.exists()
+    -- Travelling mode (see travelForms): starts when Travel or Aquatic Form shows out of combat without BR's send;
+    -- ends in combat, mounted, in Cat, Bear or Moonkin Form (yours: BR doesn't shift into them meanwhile), or once
+    -- your target is a live hostile within AQUATIC_TARGET yards (you're going to fight it: the toggle's form and Prowl)
+    local travelUp = buff.travelForm.exists() and "travelForm" or buff.aquaticForm.exists() and "aquaticForm" or nil
+    if travelUp and travelUp ~= var.travelUp and not unit.inCombat() then
+        local sent = var.travelSent
+        if not (sent and sent.key == travelUp and util.time() - sent.at < TRAVEL_SENT_WINDOW) then var.travelMode = true end
+    end
+    var.travelUp = travelUp
+    if unit.inCombat() or unit.mounted() or buff.catForm.exists() or buff.bearForm.exists() or buff.moonkinForm.exists()
+        or hostileTargetWithin(AQUATIC_TARGET)
     then
-        var.travelBack = nil
+        var.travelMode = nil
     end
 
     -- Heals on others (healOther) only while the Heal Others Key is held, when one is set
