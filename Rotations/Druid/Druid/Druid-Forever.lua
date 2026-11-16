@@ -993,66 +993,58 @@ local function cleavePack()
     return pack
 end
 
--- Cat numbers from wowsims/forever's Cat rotation, by Blood Frenzy's rank and whether Claw is the paid builder (no
--- Shredding Attacks). The sim's level 60 idol tunings are left out.
+-- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
+-- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
+--   bite4, bite5      Energy for a mid-fight Predatory Discipline Bite on 4 / 5 combo points { normal, Clearcasting }
+--   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
+--   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
+--   shiftingCeiling   Shifting Power at or below this Energy
+--   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
+local CAT_TUNING = {
+    zeroClaw  = { bite4 = { 90, 90 },  bite5 = { 70, 35 }, ripLeft = 4, shortRipLeft = 2, builderCP = 4, shiftingCeiling = 53, fifthCP = true },
+    zeroShred = { bite4 = { 100, 55 }, bite5 = { 60, 40 }, ripLeft = 4, builderCP = 4, shiftingCeiling = 53, fifthCP = true },
+    oneBF     = { bite4 = { 75, 45 },  bite5 = { 70, 40 }, ripLeft = 3, builderCP = true, shiftingCeiling = 55 },
+    twoClaw   = { bite4 = { 65, 45 },  bite5 = { 60, 40 }, ripLeft = 3, builderCP = 3, shiftingCeiling = 50, fifthCP = "shiftingPower" },
+    twoShred  = { bite4 = { 75, 45 },  bite5 = { 70, 40 }, ripLeft = 3, builderCP = 3, shiftingCeiling = 50, fifthCP = "shiftingPower" },
+}
+-- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
+--   ripCP             Rip on these combo points (no 5th)
+--   rakeLife          Rake on an enemy living longer than this
+--   biteCP            the fight-end Bite on these combo points
+--   bite              a mid-fight Bite { Energy, with Clearcasting, Rip seconds left }; nil: none
+--   builderEnergy     the paid builder at 5 combo points from this Energy
+--   switchCP          at most these combo points for a switch to Rake or Rip another (they go with the switch)
+--   spread            spread Rake in short pulls
+--   switchOnRip       switch only while this one has Rip, onto one living 12+ sec
+local CLEAVE_TUNING = {
+    [2] = {
+        zeroClaw  = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        zeroShred = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        oneBF     = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        twoClaw   = { ripCP = 3, rakeLife = 4, biteCP = 5, builderEnergy = 60, switchCP = 2 },
+        twoShred  = { ripCP = 4, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+    [3] = {
+        zeroClaw  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 30, 2 } },
+        zeroShred = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        oneBF     = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        twoClaw   = { ripCP = 3, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        twoShred  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+}
 
--- Energy for a Predatory Discipline Ferocious Bite mid-fight: on 4 combo points / on 5 (Clearcasting in brackets):
--- no Blood Frenzy with Claw 90 (90) / 70 (35), with Shred 100 (55) / 60 (40); two points with Claw 65 (45) / 60 (40);
--- else 75 (45) / 70 (40). On 5 the lower of the two goes, always the 5-point one.
-local function biteEnergy(cp, clearcasting, bloodFrenzy, clawBuilds)
-    local four, five
-    if bloodFrenzy == 0 and clawBuilds then four, five = 90, clearcasting and 35 or 70
-    elseif bloodFrenzy == 0 then four, five = clearcasting and 55 or 100, clearcasting and 40 or 60
-    elseif bloodFrenzy >= 2 and clawBuilds then four, five = clearcasting and 45 or 65, clearcasting and 40 or 60
-    else four, five = clearcasting and 45 or 75, clearcasting and 40 or 70 end
-    return cp >= 5 and five or four
+-- The row for your talents
+local function catBuild(bloodFrenzy, clawBuilds)
+    if bloodFrenzy == 1 then return "oneBF" end
+    if bloodFrenzy == 0 then return clawBuilds and "zeroClaw" or "zeroShred" end
+    return clawBuilds and "twoClaw" or "twoShred"
 end
 
--- Seconds of Rip left for that Bite: 3; without Blood Frenzy 4 with Shred, and with Claw 2 in a fight of up to 60 sec
--- (time in combat and the target's time to die), else 4
-local function biteRipLeft(bloodFrenzy, clawBuilds, ttd)
-    if bloodFrenzy > 0 then return 3 end
-    if clawBuilds and unit.combatTime() + ttd <= 60 then return 2 end
-    return 4
-end
-
--- The paid builder goes now, rather than pooling Energy: on one Blood Frenzy point always; else at 60 Energy, or
--- below 4 combo points (no Blood Frenzy) / below 3 (two points). In a cleave (cl, cleaveRules): below 5, or at its
--- Energy.
-local function paidBuilderFits(cp, bloodFrenzy, cl)
-    if bloodFrenzy == 1 then return true end
+-- The paid builder goes now rather than pooling Energy (tune: the CAT_TUNING row; cl: the cleave row, if any)
+local function paidBuilderFits(cp, tune, cl)
+    if tune.builderCP == true then return true end
     if cl then return cp < 5 or energy >= cl.builderEnergy end
-    return energy >= 60 or (bloodFrenzy == 0 and cp < 4) or (bloodFrenzy >= 2 and cp < 3)
-end
-
--- The sim's cleave numbers (2 or 3 enemies, n), by talents: its Shred tuning (Shredding Attacks and two Blood Frenzy
--- points), Hybrid with two points (Claw), or Hybrid. ripCP: Rip on these combo points (2 enemies 4 / 3 / 2, 3
--- enemies 3); rakeLife: Rake on an enemy living longer (2 enemies 6, 4 on Hybrid with two points; 3 enemies 4, 6 on
--- Hybrid with two points); biteCP: the fight-end Bite (5; 3 enemies 3, 5 on Hybrid with two points); bite: a
--- mid-fight Bite { Energy, with Clearcasting, Rip seconds left } (Shred tuning 50/25/3, Hybrid at 3 enemies
--- 50/30/2, else none); builderEnergy: the paid builder at 5 combo points (60; Hybrid at 3 enemies 45).
--- switchCP: at most these combo points for a switch to Rake or Rip another (Hybrid with two points at 2 enemies 2,
--- else 0, after a finisher); spreadTalents: the talents the sim spreads Rake on in short pulls.
-local function cleaveRules(n, bloodFrenzy, clawBuilds)
-    local shred = not clawBuilds and bloodFrenzy >= 2
-    local hybridBF = not shred and bloodFrenzy >= 2
-    local zeroClaw = bloodFrenzy == 0 and clawBuilds
-    local r = { n = n, shred = shred, biteCP = 5, builderEnergy = 60, switchCP = 0 }
-    if n == 2 then
-        r.ripCP = shred and 4 or hybridBF and 3 or 2
-        r.rakeLife = hybridBF and 4 or 6
-        r.bite = shred and { 50, 25, 3 } or nil
-        if hybridBF then r.switchCP = 2 end
-        r.spreadTalents = zeroClaw or shred
-    else
-        r.ripCP = 3
-        r.rakeLife = hybridBF and 6 or 4
-        r.biteCP = hybridBF and 5 or 3
-        r.bite = shred and { 50, 25, 3 } or (not hybridBF and { 50, 30, 2 }) or nil
-        r.builderEnergy = hybridBF and 60 or 45
-        r.spreadTalents = zeroClaw or bloodFrenzy >= 2
-    end
-    return r
+    return energy >= 60 or cp < tune.builderCP
 end
 
 -- Another enemy of the cleave pack (cleave) to move to, or nil (the sim's switch rules). Spreading Rake: in a pull of
@@ -1068,8 +1060,8 @@ local function cleaveSwitch(thisUnit, cl, ttd)
     if not rakeUp and ttd > cl.rakeLife and not noBleeds(thisUnit) then return nil end
     local longest = 0
     for i = 1, #cleave do longest = math.max(longest, unit.ttd(cleave[i])) end
-    local spread = cl.spreadTalents and unit.combatTime() + longest <= 20
-        and (cl.n == 3 or ttd >= debuff.rake.remain(thisUnit))
+    local spread = cl.spread and unit.combatTime() + longest <= 20
+        and (#cleave == 3 or ttd >= debuff.rake.remain(thisUnit))
     if not spread and comboPoints > cl.switchCP then return nil end
     for i = 1, #cleave do
         local other = cleave[i]
@@ -1080,7 +1072,7 @@ local function cleaveSwitch(thisUnit, cl, ttd)
                 if needsRake then return other end
             else
                 local needsRip = ripUp and not debuff.rip.exists(other) and life >= 8
-                if (needsRake or needsRip) and (not cl.shred or (ripUp and life >= 12)) then return other end
+                if (needsRake or needsRip) and (not cl.switchOnRip or (ripUp and life >= 12)) then return other end
             end
         end
     end
@@ -1110,12 +1102,12 @@ actionList.CatForm = function()
     end
     -- The talents the sim's numbers depend on. Without Shredding Attacks, Shred costs 60 Energy to Claw's 45, so Claw
     -- is the paid builder even from behind (a Clearcasting Shred is free either way).
-    local bloodFrenzy = talent.rank.bloodFrenzy
     local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
+    local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
+    local tune = CAT_TUNING[build]
     -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling for your Blood Frenzy rank,
     -- keeping a heal's and the shift back's mana
-    local shiftingCeiling = bloodFrenzy == 0 and 53 or bloodFrenzy == 1 and 55 or 50
-    if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= shiftingCeiling and not buff.clearcasting.exists()
+    if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= tune.shiftingCeiling and not buff.clearcasting.exists()
         and power.mana.affordable(cast.cost.shiftingPower(), healCost() + cast.cost.catForm())
     then
         if cast.shiftingPower() then
@@ -1131,10 +1123,10 @@ actionList.CatForm = function()
     -- Fight left for a new Rip to pay off: 8 sec (the sim's), 6 while Rip is the only finisher
     local ripTime = spell.ferociousBite.known() and 8 or 6
     -- Ferocious Bite spends all your Energy unless Predatory Discipline keeps it, so without the talent only at the end
-    -- of the fight: in the last second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: cleaveRules)
+    -- of the fight: in the last second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: CLEAVE_TUNING)
     -- and at most 55 Energy (more goes on a builder first)
     local keepsBiteEnergy = spell.predatoryDiscipline.known()
-    local cl = cleave and cleaveRules(#cleave, bloodFrenzy, clawBuilds) or nil
+    local cl = cleave and CLEAVE_TUNING[#cleave][build] or nil
     if cast.able.ferociousBite(thisUnit) and ((ttd <= 1 and comboPoints >= 2)
         or ((ttd < ripTime or bleedImmune) and comboPoints >= (cl and cl.biteCP or 5) and (keepsBiteEnergy or energy <= 55)))
     then
@@ -1158,13 +1150,13 @@ actionList.CatForm = function()
         end
     end
     -- With Predatory Discipline, Bite mid-fight while Rip has time left, at the sim's Energy for your talents and
-    -- combo points (biteEnergy). Builders pool for it meanwhile. In a cleave, only on the talents the sim Bites
-    -- with there (cleaveRules: Shred with two Blood Frenzy points, or three enemies without two points).
+    -- combo points (CAT_TUNING). Builders pool for it meanwhile. In a cleave, only on the builds the sim Bites
+    -- with there (CLEAVE_TUNING's bite).
     local poolForBite = false
     local biteNeed, biteRip
     if not cl then
-        biteNeed = biteEnergy(comboPoints, buff.clearcasting.exists(), bloodFrenzy, clawBuilds)
-        biteRip = biteRipLeft(bloodFrenzy, clawBuilds, ttd)
+        biteNeed = (comboPoints >= 5 and tune.bite5 or tune.bite4)[buff.clearcasting.exists() and 2 or 1]
+        biteRip = (tune.shortRipLeft and unit.combatTime() + ttd <= 60) and tune.shortRipLeft or tune.ripLeft
     elseif cl.bite then
         biteNeed, biteRip = buff.clearcasting.exists() and cl.bite[2] or cl.bite[1], cl.bite[3]
     end
@@ -1189,9 +1181,9 @@ actionList.CatForm = function()
     end
     -- Rip once it's gone (a recast throws the ticks left away), at 4 combo points: Forever counts attack power for 4 at
     -- most. Without Blood Frenzy, or on two points with Shifting Power, a 5th is built first when one more builder and
-    -- Rip fit in the Energy plus a tick (the sim's). In a cleave at cleaveRules' combo points, no 5th.
+    -- Rip fit in the Energy plus a tick (the sim's). In a cleave at CLEAVE_TUNING's combo points, no 5th.
     if not ripUp and not bleedImmune and ttd > ripTime and comboPoints >= (cl and cl.ripCP or 4) and cast.able.rip(thisUnit) then
-        local buildsFifth = not cl and (bloodFrenzy == 0 or (bloodFrenzy >= 2 and spell.shiftingPower.known()))
+        local buildsFifth = not cl and (tune.fifthCP == true or (tune.fifthCP == "shiftingPower" and spell.shiftingPower.known()))
         local builder = clawBuilds and "claw" or (behind and "shred") or nil
         local oneMore = buildsFifth and builder ~= nil and comboPoints < 5 and ttd >= ripTime + 1
             and cast.able[builder](thisUnit) and energy + 10 >= cast.cost[builder]() + cast.cost.rip()
@@ -1216,7 +1208,7 @@ actionList.CatForm = function()
             return true
         end
     end
-    -- Rake: keep a bleed up on anything that lives long enough (Rend and Tear: 6 sec, in a cleave cleaveRules' 4-6);
+    -- Rake: keep a bleed up on anything that lives long enough (Rend and Tear: 6 sec, in a cleave CLEAVE_TUNING's rakeLife);
     -- recast once it's gone (see Rip)
     if cast.able.rake(thisUnit) and not debuff.rake.exists(thisUnit) and ttd > (cl and cl.rakeLife or 6) and not bleedImmune then
         if cast.rake(thisUnit) then
@@ -1233,8 +1225,8 @@ actionList.CatForm = function()
         end
     end
     -- The paid builder: Claw without Shredding Attacks (clawBuilds), else Shred from behind; held to pool Energy once
-    -- the combo points are nearly there (paidBuilderFits; in a cleave only at 5, below cleaveRules' Energy)
-    if paidBuilderFits(comboPoints, bloodFrenzy, cl) then
+    -- the combo points are nearly there (paidBuilderFits; in a cleave only at 5, below CLEAVE_TUNING's Energy)
+    if paidBuilderFits(comboPoints, tune, cl) then
         if clawBuilds and cast.able.claw(thisUnit) then
             if cast.claw(thisUnit) then
                 ui.debug("Casting Claw")
