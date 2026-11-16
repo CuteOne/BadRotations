@@ -370,7 +370,9 @@ if not healingEngine.metaTable1 then
 		-- Adding the user and functions we just created to this cached version in case we need it again
 		-- This will also serve as a good check for if the unit is already in the table easily
 		--Print(UnitName(unit), select(2, br.functions.unit:getGUID(unit)))
-		healingEngine.memberSetup.cache[select(2, o:nGUID())] = o
+		-- a member out of view has no GUID yet: keyed by "", it would stand in for every other one out of view
+		local _, short = o:nGUID()
+		if short ~= "" then healingEngine.memberSetup.cache[short] = o end
 		return o
 	end
 	-- Setting up the tables on either Wipe or Initial Setup
