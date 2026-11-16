@@ -32,48 +32,28 @@ function misc:getCritChance()
 	return br.game.GetCritChance()
 end
 
-function misc:getFallDistance()
-	local zDist
-	local zCoord = nil
-	local _, _, position = br.functions.unit:GetObjectPosition("player")
-
-	if position == nil then return 0 end
-	if zCoord == nil then
-		zCoord = position
-	end
-	if not br.game.IsFalling() or br.game.IsFlying() then
-		zCoord = position
-	end
-	if position - zCoord < 0 then
-		zDist = math.sqrt(((position - zCoord) ^ 2))
-	else
-		zDist = 0
-	end
-
-	return zDist
+-- The fall's start (height and time), noted the first time either is asked during the fall: profiles ask every
+-- tick, so it is at most a tick late. Cleared once you land (or fly).
+local fallZ, fallAt
+local function fallHeight()
+	if not br.game.IsFalling() or br.game.IsFlying() then fallZ, fallAt = nil, nil return nil end
+	local _, _, z = br.functions.unit:GetObjectPosition("player")
+	if z == nil then return nil end
+	if fallZ == nil then fallZ, fallAt = z, br.game.GetTime() end
+	return z
 end
 
---if getFallTime() > 2 then
+-- Yards the player has fallen in this fall (0 when not falling)
+function misc:getFallDistance()
+	local z = fallHeight()
+	if z == nil then return 0 end
+	return math.max(0, fallZ - z)
+end
+
+-- Seconds the player has been falling (0 when not falling); e.g. if getFallTime() > 2 then
 function misc:getFallTime()
-	if br.fallStarted == nil then
-		br.fallStarted = 0
-	end
-	if br.fallTime == nil then
-		br.fallTime = 0
-	end
-	if br.game.IsFalling() and br.functions.misc:getFallDistance() < 0 then
-		if br.fallStarted == 0 then
-			br.fallStarted = br.game.GetTime()
-		end
-		if br.fallStarted ~= 0 then
-			br.fallTime = (math.floor((br.game.GetTime() - br.fallStarted) * 1000) / 1000)
-		end
-	end
-	if not br.game.IsFalling() then
-		br.fallStarted = 0
-		br.fallTime = 0
-	end
-	return br.fallTime
+	if fallHeight() == nil then return 0 end
+	return math.floor((br.game.GetTime() - fallAt) * 1000) / 1000
 end
 
 -- Members in the player's group or raid (0 when alone)
