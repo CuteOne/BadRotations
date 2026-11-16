@@ -64,7 +64,25 @@ end
 -- @treturn any|nil object
 -- @treturn number|nil distance Player->totem distance in yards (raw 3D), if found
 -- @treturn string|nil name Active totem name for the slot
+-- Each slot's answer is kept for the frame: it walks every object, and profiles ask several times a tick
+-- (totem.<element>.distance(), isAnyLeftBehind).
+local foundAt, foundObj, foundDist, foundName = nil, {}, {}, {}
+local findActiveObject
 function totem:getActiveObject(slot)
+    local now = br.game.GetTime()
+    if now ~= foundAt then
+        foundAt = now
+        br.game.wipe(foundObj); br.game.wipe(foundDist); br.game.wipe(foundName)
+    end
+    if slot ~= nil and foundName[slot] == nil then
+        local obj, dist, name = findActiveObject(self, slot)
+        foundObj[slot], foundDist[slot], foundName[slot] = obj, dist, name or false
+    end
+    if slot == nil then return nil, nil, nil end
+    return foundObj[slot], foundDist[slot], foundName[slot] or nil
+end
+
+function findActiveObject(self, slot)
     local haveTotem, name = self:getSlotInfo(slot)
     if not haveTotem or not name or name == "" then return nil, nil, nil end
     if not br.unlocked or not br.game.GetObjectCount or not br.game.GetObjectWithIndex then
