@@ -163,6 +163,14 @@ function power:getSoulShardFrac()
 	return br.game.UnitPower("player", soulShards, true) / displayMod
 end
 
+-- What a GetSpellPowerCost entry costs: minCost is always there and can be 0 with the cost in cost; read 0, the
+-- spell looked free and the gate let Cat Form through on 21 mana 132 times (2026-11-15, Forever; which field
+-- Forever fills is unconfirmed, Cast.log's NOT ENOUGH POWER lines show both)
+local function amountOf(entry)
+	local minCost = entry.minCost
+	return (type(minCost) == "number" and minCost > 0) and minCost or entry.cost or 0
+end
+
 function power:getSpellCost(spell)
 	if spell == nil then
 		return 0
@@ -194,12 +202,10 @@ function power:getSpellCost(spell)
 		return 0
 	elseif not t[1]["minCost"] then
 		return 0
-	elseif not t[2] then
-		return t[1]["minCost"], t[1]["cost"], t[1]["type"]
-	elseif not t[2]["minCost"] then
-		return t[1]["minCost"], t[1]["cost"], t[1]["type"]
+	elseif not t[2] or not t[2]["minCost"] then
+		return amountOf(t[1]), t[1]["cost"], t[1]["type"]
 	else
-		return t[1]["minCost"], t[1]["cost"], t[1]["type"], t[2]["minCost"], t[2]["cost"]
+		return amountOf(t[1]), t[1]["cost"], t[1]["type"], amountOf(t[2]), t[2]["cost"]
 	end
 end
 
@@ -221,11 +227,7 @@ function power:getSpellCosts(spellID)
 	local list = br.game.C_Spell.GetSpellPowerCost(spellID)
 	if type(list) ~= "table" then return costs end
 	for _, entry in ipairs(list) do
-		-- minCost is always there and can be 0 with the cost in cost; read 0, the spell looked free and the gate
-		-- let Cat Form through on 21 mana 132 times (2026-11-15, Forever; which field Forever fills is unconfirmed,
-		-- Cast.log's NOT ENOUGH POWER lines show both)
-		local minCost = entry.minCost
-		local amount = (type(minCost) == "number" and minCost > 0) and minCost or entry.cost or 0
+		local amount = amountOf(entry)
 		local otherAura = (entry.requiredAuraID or 0) ~= 0 and entry.hasRequiredAura == false
 		if entry.type ~= nil and amount > 0 and not otherAura then
 			costs[#costs + 1] = { type = entry.type, amount = amount }
