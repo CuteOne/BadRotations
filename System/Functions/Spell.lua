@@ -357,6 +357,7 @@ end
 
 function spell:getChargesFrac(spellID, chargeMax)
 	local chargeInfo = br.game.C_Spell.GetSpellCharges(spellID)
+	if chargeInfo == nil then return 0 end -- a spell without charges (the game gives no table)
 	local charges, maxCharges, start, duration = chargeInfo.currentCharges, chargeInfo.maxCharges,
 		chargeInfo.cooldownStartTime, chargeInfo.cooldownDuration
 	if chargeMax == nil then chargeMax = false end
@@ -425,6 +426,7 @@ end
 -- Full RechargeTime of a Spell/dump getFullRechargeTime(214579)
 function spell:getFullRechargeTime(spellID)
 	local chargeInfo = br.game.C_Spell.GetSpellCharges(spellID)
+	if chargeInfo == nil then return 0 end -- a spell without charges (the game gives no table)
 	local charges, maxCharges, chargeStart, chargeDuration = chargeInfo.currentCharges, chargeInfo.maxCharges,
 		chargeInfo.cooldownStartTime, chargeInfo.cooldownDuration
 	if charges then
@@ -636,6 +638,7 @@ end
 
 function spell:getRecharge(spellID, chargeMax)
 	local chargeInfo = br.game.C_Spell.GetSpellCharges(spellID)
+	if chargeInfo == nil then return 0 end -- a spell without charges (the game gives no table)
 	local charges, maxCharges, chargeStart, chargeDuration = chargeInfo.currentCharges, chargeInfo.maxCharges,
 		chargeInfo.cooldownStartTime, chargeInfo.cooldownDuration
 	if chargeMax then return chargeDuration end
