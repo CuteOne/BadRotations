@@ -377,13 +377,13 @@ local function handler(message, editbox)
 		end
 		if unit then
 			local unitName = br.game.UnitName(unit)
-			local unitGUID = br.game.UnitGUID(unit)
-			if br.engines.healingEngineCollections.SpecialHealUnitList[unitGUID] ~= nil then
-				br.engines.healingEngineCollections.SpecialHealUnitList[unitGUID] = nil
+			local npcID = br.functions.unit:GetObjectID(unit) -- the list is keyed by NPC ID (HealingEngine's HealCheck)
+			if br.engines.healingEngineCollections.SpecialHealUnitList[npcID] ~= nil then
+				br.engines.healingEngineCollections.SpecialHealUnitList[npcID] = nil
 				br.log:say("Healing", br.log.highlight(unitName) .. " removed from the special heal list")
 			else
 				br.log:say("Healing", br.log.highlight(unitName) .. " added to the special heal list")
-				br.engines.healingEngineCollections.SpecialHealUnitList[unitGUID] = unitName
+				br.engines.healingEngineCollections.SpecialHealUnitList[npcID] = unitName
 			end
 		else
 			br.game.print("No Target Found.  Please Select a Target Before Adding")

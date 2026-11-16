@@ -108,7 +108,7 @@ if not healingEngine.metaTable1 then
 				br.game.UnitPhaseReason(tar) == nil) and
 				((br.functions.misc:isPlayer(tar) and br.game.UnitIsConnected(tar) and CheckBadDebuff(tar) and not br.game.UnitIsCharmed(tar) and not br.game.UnitIsOtherPlayersPet(tar)) or
 					((GetUnitIsUnit(tar,"pet") or br.game.UnitIsOtherPlayersPet(tar)) and br.functions.misc:getOptionCheck("Heal Pets")) or
-					br.engines.healingEngineCollections.SpecialHealUnitList[tonumber(select(2, br.functions.unit:getGUID(tar)))] ~= nil)
+					br.engines.healingEngineCollections.SpecialHealUnitList[br.functions.unit:GetObjectID(tar)] ~= nil) -- by NPC ID, as listed
 		 then
 			return true
 		else
