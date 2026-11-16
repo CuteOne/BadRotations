@@ -172,10 +172,10 @@ local function buildAbilities(rotation)
             spells[spell] = resolvedID
             rankPicks[spell] = { ranks = id, picked = resolvedID }
         end
-        br.api.build.cast(profile, spell, resolvedID)
+        br.api.build.cast(profile, spell, resolvedID, id)
         br.api.build.charges(profile.charges, spell, resolvedID)
         br.api.build.cd(profile, spell, resolvedID)
-        br.api.build.spell(profile, spell, resolvedID)
+        br.api.build.spell(profile, spell, resolvedID, id)
     end
     -- cast.racial / cast.able.racial exist even when the race has no racial
     local cast = profile.cast

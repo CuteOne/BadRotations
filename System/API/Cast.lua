@@ -78,7 +78,8 @@ end
 
 -- br.api.build.cast runs once per spell in the spell list. Per-spell functions (cast.<spell>, cast.able.<spell>,
 -- ...) are made every time; generic ones (cast.id, cast.name, cast.form, ...) only the first time.
-br.api.build.cast = function(api, spell, id)
+br.api.build.cast = function(api, spell, id, ranks)
+    ranks = ranks or id -- a ranked spell's rank IDs (its best rank is id)
     local cast = api.cast
     if cast.able == nil then cast.able = {} end
     if cast.active == nil then cast.active = {} end
@@ -168,8 +169,8 @@ br.api.build.cast = function(api, spell, id)
         end,
         function(rank, thisUnit, castType, minUnits, effectRng, predict, predictPad, enemies)
             return br.engines.cast:createCastFunction(thisUnit, castType, minUnits, effectRng,
-                br.functions.spell:getSpellRank(id, rank), spell, predict, predictPad, enemies, true)
-        end, id)
+                br.functions.spell:getSpellRank(ranks, rank), spell, predict, predictPad, enemies, true)
+        end, ranks)
 
     --- Checks if the spell is the one currently being cast.
     -- @function cast.active.<spell>
@@ -352,7 +353,7 @@ br.api.build.cast = function(api, spell, id)
     -- end
     cast.maxRank[spell] = function()
         if not br.client.rules.hasSpellRanks then return 1 end
-        return br.functions.spell:getKnownRank(id)
+        return br.functions.spell:getKnownRank(ranks)
     end
 
     --- Cast a spell by its Name based on various parameters.
@@ -415,7 +416,7 @@ br.api.build.cast = function(api, spell, id)
         function(rank, thisUnit, castType, minUnits, effectRng, predict, predictPad, enemies)
             return br.engines.cast:openerStep(spell, id, cast[spell].rank(rank), thisUnit, castType, minUnits, effectRng,
                 predict, predictPad, enemies)
-        end, id)
+        end, ranks)
 
     --- Checks if specified power requirements are not met.
     -- @function cast.pool.<spell>
@@ -487,8 +488,8 @@ br.api.build.cast = function(api, spell, id)
         end,
         function(rank, thisUnit, castType, minUnits, effectRng, predict, predictPad, enemies)
             return br.engines.cast:createCastFunction(thisUnit, castType, minUnits, effectRng,
-                br.functions.spell:getSpellRank(id, rank), spell, predict, predictPad, enemies)
-        end, id)
+                br.functions.spell:getSpellRank(ranks, rank), spell, predict, predictPad, enemies)
+        end, ranks)
 
     --- Gets the cast time of player's spell. If the spell has no cast time, it returns the global cooldown.
     -- @function cast.time.<spell>

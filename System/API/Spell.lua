@@ -5,7 +5,7 @@
 -- @module spell
 local _, br = ...
 
-br.api.build.spell = function(api, k, v)
+br.api.build.spell = function(api, k, v, ranks)
     local spell = api.spell
 
     -- Spell Functions - [k] denotes placeholder for name of spell listed in System/Lists/Spells.lua
@@ -86,7 +86,7 @@ br.api.build.spell = function(api, k, v)
     -- @function spell.<k>.rank
     -- @return number
     spell[k].rank = function()
-        return br.functions.spell:getKnownRank(v)
+        return br.functions.spell:getKnownRank(ranks or v)
     end
 
     --- Returns the spell's icon texture.

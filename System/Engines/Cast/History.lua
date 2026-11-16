@@ -23,8 +23,10 @@ local function buildAbilityIDs()
 	if abilities == nil then return false end
 	abilityIDs, ignoredIDs = {}, {}
 	for _, v in pairs(abilities) do
-		if type(v) == "table" then
-			for _, rankID in ipairs(v) do abilityIDs[rankID] = true end
+		-- the loader keeps a ranked ability's best rank; its lower ranks go out too (rank(n), forAmount, rankForUnit)
+		local ranks = type(v) == "table" and v or br.functions.spell:rankListOf(v)
+		if ranks then
+			for _, rankID in ipairs(ranks) do abilityIDs[rankID] = true end
 		elseif v then
 			abilityIDs[v] = true
 		end
