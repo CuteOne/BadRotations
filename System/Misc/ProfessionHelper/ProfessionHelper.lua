@@ -75,7 +75,10 @@ local function disenchant(slots)
 end
 
 -- Lockboxes: an item the tooltip showed as Locked is a lockbox. While it's still locked, Pick Lock;
--- once it isn't, open it (the loot window is then the helper's).
+-- once it isn't, open it (the loot window is then the helper's). A box still locked after PICK_TRIES picks is
+-- above your skill ("too difficult"): left for the session (2026-11-16 audit: it was picked every recast delay).
+local PICK_TRIES = 3
+local picks = {} -- "itemID:bag:slot" -> Pick Locks sent at it while it stayed locked
 local function lockboxes(slots)
 	if not br.functions.misc:isChecked("Lockboxes") then return false end
 	local spellID = knownSpell("pickLock")
@@ -83,10 +86,13 @@ local function lockboxes(slots)
 	if spellID == nil or lockedText == nil then return false end
 	for i = 1, #slots do
 		local entry = slots[i]
-		if itemSays(entry, lockedText) then
+		local key = entry.itemID .. ":" .. entry.bag .. ":" .. entry.slot
+		if itemSays(entry, lockedText) and (picks[key] or 0) < PICK_TRIES then
 			if br.functions.item:bagTooltipHas(entry.bag, entry.slot, lockedText) then
+				picks[key] = (picks[key] or 0) + 1
 				castOnItem(spellID, entry)
 			else
+				picks[key] = nil
 				br.engines.cast:runMacro("/use " .. entry.bag .. " " .. entry.slot)
 			end
 			return true
