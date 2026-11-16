@@ -38,6 +38,7 @@ local distances = {}    -- unit -> distance (yards), measured with the scores
 local priority = {}     -- unit -> "burn", "totem" or "skull" for priority units this frame (by option)
 local focus, focusSince -- BR's overall choice and when it was made
 local lastPick = {}     -- request key -> the unit it took last
+local facingOf = {}     -- unit -> whether you face it, asked once a frame (pick/pickPriority with facing)
 local explaining        -- while explaining: unit -> { { part, value }, ... }
 local unitScore, unitParts -- the unit being scored
 
@@ -78,6 +79,7 @@ local function refresh()
 	br.game.wipe(scores)
 	br.game.wipe(distances)
 	br.game.wipe(priority)
+	br.game.wipe(facingOf)
 	local misc, ef = br.functions.misc, br.engines.enemiesEngineFunctions
 	local mode = misc:getValue("Target Preference") - 1
 	local nearDeath = misc:isChecked("Prefer Near Death")
@@ -157,15 +159,28 @@ local function refresh()
 	end
 end
 
+-- Whether a scored unit can take a request of this range and facing: its distance as the spell measures it
+-- (edge to edge, less both reaches). Not getEnemies' AoE distance: that left out the last yards of a spell's
+-- range and melee picks the melee rule reaches (2026-11-16 audit).
+local function reaches(unit, range, facing)
+	if distances[unit] >= range then return false end
+	if not facing then return true end
+	local faced = facingOf[unit]
+	if faced == nil then
+		faced = br.functions.unit:getFacing("player", unit) and true or false
+		facingOf[unit] = faced
+	end
+	return faced
+end
+
 --- The unit BR would attack with a request of this range (yards) and facing (true: units in front),
 --- or nil when it reaches none. Ignores the selected target (see enemiesEngineFunctions:dynamicTarget).
 function targeting:pick(range, facing)
 	refresh()
 	local key = range .. (facing and "f" or "")
 	local best, bestScore
-	for _, unit in ipairs(br.engines.enemiesEngineFunctions:getEnemies("player", range, false, facing)) do
-		local score = scores[unit]
-		if score ~= nil and distances[unit] < range then
+	for unit, score in pairs(scores) do
+		if reaches(unit, range, facing) then
 			if unit == focus then
 				lastPick[key] = unit
 				return unit
@@ -185,9 +200,8 @@ function targeting:pickPriority(range, facing, burnOnly)
 	refresh()
 	if next(priority) == nil then return nil end
 	local best
-	for _, unit in ipairs(br.engines.enemiesEngineFunctions:getEnemies("player", range, false, facing)) do
-		local kind = priority[unit]
-		if kind and (not burnOnly or kind == "burn") and distances[unit] < range
+	for unit, kind in pairs(priority) do
+		if (not burnOnly or kind == "burn") and reaches(unit, range, facing)
 			and (best == nil or scores[unit] > scores[best])
 		then
 			best = unit
