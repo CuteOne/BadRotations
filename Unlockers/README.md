@@ -166,6 +166,7 @@ jump that cancels a movement spell's animation, `cast:withMoveAnimationCancel`).
 | `br.unlockers.protect` | Your unlocker has a protected call, `protect(fn, ...)`, that runs `fn` untainted. On clients with secret values (Retail since Midnight, WoW Forever), BR then runs its frame scripts, timers and hooks inside it, so it can use those values ([`System/Secrets.lua`](../System/Secrets.lua)). Set it when your file loads, not in the unlock function: BR's frames get events before the first pulse. Without it, BR pauses on values it can't use, unless your functions unwrap them (as `nn.lua` does). |
 | `br.unlockers.nativeAppend` | Your `WriteFile` appends by itself. Otherwise BR appends by reading the file and writing it back. |
 | `br.unlockers.raw` | Your unlocker's own API table, for diagnostics. |
+| `br.unlockers.perfAdd` | Your unlocker has a frame profiler: `perfAdd(step, ms)` is called each frame for every step BR ran (`"tick rotation"`, `"frame enemies engine"`, ...), with the milliseconds it took, the same numbers as `Logs/Perf.log`. |
 
 ## Loading BR
 

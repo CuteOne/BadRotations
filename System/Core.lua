@@ -236,6 +236,9 @@ local function update(_, elapsed)
     br.lifecycle.timing = timing
     pulse(elapsed)
     br.lifecycle.timing = nil
+    -- An unlocker with its own profiler gets each step's time this frame too (Unlockers/README.md: perfAdd)
+    local perfAdd = br.unlockers and br.unlockers.perfAdd
+    if perfAdd then for key, ms in pairs(timing) do perfAdd(key, ms) end end
     br.debug.cpu:updateDebug(started, "pulse")
     perfFrame(elapsed, clock() - started)
 end
