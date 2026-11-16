@@ -199,6 +199,25 @@ local function bearChargeKey()
     return spell.feralChargeBear.known() and "feralChargeBear" or "feralCharge"
 end
 
+-- Feral Charge (Bear) at your target from 8-25 yards to engage (option)
+local function bearChargeEngage(label)
+    local dist = unit.distance("target") or 99
+    if not (ui.checked("Feral Charge - Engage") and buff.bearForm.exists() and dist >= CHARGE_MIN and dist < CHARGE_MAX) then
+        return false
+    end
+    local chargeKey = bearChargeKey()
+    if cast.able[chargeKey]("target") and cast[chargeKey]("target") then
+        ui.debug("Casting Feral Charge" .. label)
+        return true
+    end
+    return false
+end
+
+-- You stand behind thisUnit, out of its sight
+local function behindOf(thisUnit)
+    return unit.isBehind(thisUnit, "player") and not unit.facing(thisUnit, "player")
+end
+
 -- Feral Charge (Cat) can go at thisUnit now (the Combat charge and the flee chase share it)
 local function catChargeReady(thisUnit)
     local dist = unit.distance(thisUnit)
@@ -247,13 +266,18 @@ local function needsThorns(thisUnit)
     return buff.thorns.refresh(thisUnit, nil, buffShare())
 end
 
--- Your health (after heals on their way) is at or below an enabled self-heal's threshold, and you heal yourself here
-local function healWanted()
-    if unit.inGroup() and not ui.checked("Self Heal In Group") and unit.groupHealer() then return false end
+-- Your health (after heals on their way) is at or below an enabled self-heal's threshold
+local function healthLow()
     local hp = unit.hpAfterHeals()
     return (ui.checked("Rejuvenation") and hp <= ui.value("Rejuvenation"))
         or (ui.checked("Regrowth") and hp <= ui.value("Regrowth"))
         or (ui.checked("Healing Touch") and hp <= ui.value("Healing Touch"))
+end
+
+-- healthLow, and you heal yourself here (Self Heal In Group)
+local function healWanted()
+    if unit.inGroup() and not ui.checked("Self Heal In Group") and unit.groupHealer() then return false end
+    return healthLow()
 end
 
 -- Casts a Caster Form spell, leaving the form first when it blocks the spell (Cat, Bear, Travel and Aquatic block
@@ -285,6 +309,11 @@ local function healOther(spellKey, threshold, extra)
     return units.castOn("Heal Others", function(thisUnit)
         return unit.hpAfterHeals(thisUnit) <= threshold and (extra == nil or extra(thisUnit))
     end, spellKey and cast.able[spellKey] or nil, { self = false, others = var.healOthersKey })
+end
+
+-- An enemy you may act on now: any, or only your target while targetOnly (out of combat or in Prowl)
+local function mayFight(thisUnit)
+    return not targetOnly or unit.isUnit(thisUnit, "target")
 end
 
 -- " on <name>" for a cast on someone else, for the debug label
@@ -452,6 +481,9 @@ local function shiftBackCost()
     return 0
 end
 
+-- The toggle's forms that have a shapeshift spell
+local SHAPE_FORMS = { bear = "bearForm", cat = "catForm", moonkin = "moonkinForm" }
+
 -- Action List - Forms: Aquatic and Travel Form out of combat, then the form the Forms toggle picks.
 -- Runs after Buffs, Defensive and Utility, so a buff or heal that needs Caster Form goes first; the
 -- toggle's form waits out the GCD and any cast so it doesn't shift in just before one of those leaves again.
@@ -494,24 +526,11 @@ actionList.Forms = function()
     end
     -- Out of combat with no enemy in aggro range, stay out of form while you still want a heal (no shift per heal)
     if not unit.inCombat() and not unit.anyInAggroRange() and healWanted() then return false end
-    -- Bear Form
-    if activeForm == "bear" and cast.able.bearForm() and not buff.bearForm.exists() then
-        if cast.bearForm() then
-            ui.debug("Casting Bear Form")
-            return true
-        end
-    end
-    -- Cat Form
-    if activeForm == "cat" and cast.able.catForm() and not buff.catForm.exists() then
-        if cast.catForm() then
-            ui.debug("Casting Cat Form")
-            return true
-        end
-    end
-    -- Moonkin Form
-    if activeForm == "moonkin" and cast.able.moonkinForm() and not buff.moonkinForm.exists() then
-        if cast.moonkinForm() then
-            ui.debug("Casting Moonkin Form")
+    -- Bear, Cat or Moonkin Form
+    local formKey = SHAPE_FORMS[activeForm]
+    if formKey and cast.able[formKey]() and not buff[formKey].exists() then
+        if cast[formKey]() then
+            ui.debug("Casting " .. spell[formKey].name())
             return true
         end
     end
@@ -772,8 +791,7 @@ actionList.Interrupts = function()
         if cast.able[chargeKey]() then
             enemies.get(CHARGE_MAX)
             thisUnit = enemies.first(enemies.yards25, function(thisUnit)
-                return (not targetOnly or unit.isUnit(thisUnit, "target"))
-                    and unit.distance(thisUnit) >= CHARGE_MIN and unit.interruptable(thisUnit, interruptAt)
+                return mayFight(thisUnit) and unit.distance(thisUnit) >= CHARGE_MIN and unit.interruptable(thisUnit, interruptAt)
                     and cast.able[chargeKey](thisUnit)
             end)
             if thisUnit and cast[chargeKey](thisUnit) then
@@ -785,8 +803,7 @@ actionList.Interrupts = function()
     -- Bash
     if ui.checked("Bash - Int") and (inBear or ui.checked("Bash - Shift to Bear")) and cd.bash.remain() == 0 then
         thisUnit = enemies.first(enemies.yards5f, function(thisUnit)
-            return (not targetOnly or unit.isUnit(thisUnit, "target"))
-                and unit.interruptable(thisUnit, interruptAt) and (not inBear or cast.able.bash(thisUnit))
+            return mayFight(thisUnit) and unit.interruptable(thisUnit, interruptAt) and (not inBear or cast.able.bash(thisUnit))
         end)
         if thisUnit then
             -- Bash requires Bear Form; only shift when the player allowed it.
@@ -973,7 +990,7 @@ actionList.CatOpener = function()
     -- Stealth Opener: the first learned opener from the Cat Opener option on. A behind-only one waits (stealthWait),
     -- then gives way to the next; a learned pick that isn't castable yet is waited for, not swapped.
     if buff.prowl.exists() then
-        local behind = unit.isBehind("target", "player") and not unit.facing("target", "player")
+        local behind = behindOf("target")
         local passed
         for i = ui.value("Cat Opener"), #STEALTH_OPENERS do
             local key = STEALTH_OPENERS[i]
@@ -1001,7 +1018,7 @@ actionList.CatOpener = function()
 
     -- Non-Stealth Opener: behind, Shred; in front, Rake (not on a bleed-immune mob, fodder or one dying within 6 sec),
     -- else Claw
-    local behindTarget = unit.isBehind("target", "player") and not unit.facing("target", "player")
+    local behindTarget = behindOf("target")
     -- In front, with a behind opener picked (any Cat Opener but Rake): the same time to step behind it as from Prowl
     if not behindTarget and spell.shred.known() and ui.value("Cat Opener") < #STEALTH_OPENERS - 1
         and stealthWait("Shred")
@@ -1146,7 +1163,7 @@ end
 actionList.CatForm = function()
     local thisUnit = dyn5
     local ttd = unit.ttd(thisUnit)
-    local behind = unit.isBehind(thisUnit, "player") and not unit.facing(thisUnit, "player")
+    local behind = behindOf(thisUnit)
     local finish = spell.ferociousBite.kills(thisUnit)
 
     -- Ferocious Bite - Finish Him!
@@ -1415,9 +1432,9 @@ end
 actionList.PreCombat = function()
     if unit.inCombat() or unit.flying() or unit.mounted() then return false end
     if buff.prowl.exists() then var.prowlBeforeAttack = nil end -- it went up: a later one is a new try
-    if not (buff.prowl.exists() or buff.shadowmeld.exists()) and ui.mode.prowl == 1 and buff.catForm.exists()
-        and cast.able.prowl("player") and prowlBeforeAttack()
-    then
+    -- Cat Form, not stealthed yet, Prowl toggle on
+    local canProwl = not (buff.prowl.exists() or buff.shadowmeld.exists()) and ui.mode.prowl == 1 and buff.catForm.exists()
+    if canProwl and cast.able.prowl("player") and prowlBeforeAttack() then
         local sent = var.prowlBeforeAttack
         if not (sent and sent.guid == unit.guid("target")) then
             var.prowlBeforeAttack = { guid = unit.guid("target"), at = util.time() }
@@ -1429,15 +1446,10 @@ actionList.PreCombat = function()
     end
     -- The opener waits for that Prowl to show (up to PROWL_RETRY): the buff shows a moment after the send
     local sent = var.prowlBeforeAttack
-    if sent and not (buff.prowl.exists() or buff.shadowmeld.exists()) and ui.mode.prowl == 1 and buff.catForm.exists()
-        and sent.guid == unit.guid("target") and util.time() - sent.at <= PROWL_RETRY
-    then
-        return true
-    end
+    if canProwl and sent and sent.guid == unit.guid("target") and util.time() - sent.at <= PROWL_RETRY then return true end
     -- Prowl just before a hostile mob you're closing on would notice you: PROWL_LEAD yards outside its aggro radius
     -- (Prowl slows you). Neutral and tagged targets: prowlForQuietTarget.
-    if not (buff.prowl.exists() or buff.shadowmeld.exists()) and ui.mode.prowl == 1 and buff.catForm.exists()
-        and cast.able.prowl("player") and not unit.resting()
+    if canProwl and cast.able.prowl("player") and not unit.resting()
         and (unit.anyInAggroRange(PROWL_LEAD, 40, true, closingOn) or prowlForQuietTarget())
     then
         if cast.prowl("player") then
@@ -1474,16 +1486,7 @@ actionList.PreCombat = function()
             end
         end
     end
-    -- Feral Charge (Bear) to engage
-    if ui.checked("Feral Charge - Engage") and buff.bearForm.exists() and thisDistance >= CHARGE_MIN
-        and thisDistance < CHARGE_MAX
-    then
-        local chargeKey = bearChargeKey()
-        if cast.able[chargeKey]("target") and cast[chargeKey]("target") then
-            ui.debug("Casting Feral Charge [Precombat]")
-            return true
-        end
-    end
+    if bearChargeEngage(" [Precombat]") then return true end
     if thisDistance < 5 then
         -- Cat Opener (Stealth + Non-Stealth)
         if actionList.CatOpener() then return true end
@@ -1572,15 +1575,7 @@ actionList.Combat = function()
         end
     end
     -- Feral Charge (Bear) to engage
-    if ui.checked("Feral Charge - Engage") and buff.bearForm.exists()
-        and unit.distance("target") >= CHARGE_MIN and unit.distance("target") < CHARGE_MAX
-    then
-        local chargeKey = bearChargeKey()
-        if cast.able[chargeKey]("target") and cast[chargeKey]("target") then
-            ui.debug("Casting Feral Charge")
-            return true
-        end
-    end
+    if bearChargeEngage("") then return true end
     -- Fodder: the auto attack above takes it, no Energy or Rage on it
     local targetFodder = fodder("target")
     local meleeFodder = inMelee and fodder(dyn5)
@@ -1698,9 +1693,7 @@ local function runRotation()
 
     -- Clearcasting Use: 1 Any, 2 DPS Only, 3 Healing Only, 4 None
     local omenSetting = ui.value("Clearcasting Use")
-    local needsHealing = (ui.checked("Regrowth") and unit.hpAfterHeals() <= ui.value("Regrowth"))
-        or (ui.checked("Healing Touch") and unit.hpAfterHeals() <= ui.value("Healing Touch"))
-        or (ui.checked("Rejuvenation") and unit.hpAfterHeals() <= ui.value("Rejuvenation"))
+    local needsHealing = healthLow()
     freeDPS = (omenSetting == 1 or omenSetting == 2) and buff.clearcasting.exists()
         and (not needsHealing or omenSetting == 2)
     freeHeal = (omenSetting == 1 or omenSetting == 3) and buff.clearcasting.exists()
@@ -1742,10 +1735,10 @@ local function runRotation()
         if chase and activeForm == "cat" and catChargeReady("target") then
             chase, waiting, var.flee = false, false, nil
         end
-        local mana = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
-        var.fleeChase = not othersInMelee and chase and mana and true or false
+        local canSpend = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
+        var.fleeChase = not othersInMelee and chase and canSpend and true or false
         -- Already out of form (a heal, say) while the wait runs: stay out rather than shift in and straight back
-        fleeWaiting = not othersInMelee and waiting and mana and not buff.bearForm.exists() and not buff.catForm.exists()
+        fleeWaiting = not othersInMelee and waiting and canSpend and not buff.bearForm.exists() and not buff.catForm.exists()
     end
     if fleeWaiting then activeForm = casterForm() end
     -- Caster Form is fighting your target from range for a Bear or Cat player: the Caster list sticks to it
