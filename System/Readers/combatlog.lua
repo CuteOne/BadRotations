@@ -258,6 +258,12 @@ function combatLog:common(...)
         local isOffHand
         if param == "SWING_DAMAGE" then isOffHand = select(21, ...) else isOffHand = select(13, ...) end
         local mainSpeed, offSpeed = br.game.UnitAttackSpeed("player")
+        -- A log line without the hand (an unlocker that reads the client's combat log file, whose hits don't
+        -- have it): dual wielding, the hand whose swing was due nearest to now
+        if isOffHand == nil and (offSpeed or 0) > 0 then
+            local t = br.game.GetTime()
+            isOffHand = math.abs(swing.oh.next - t) < math.abs(swing.mh.next - t)
+        end
         local hand, speed = swing.mh, mainSpeed or 0
         if isOffHand == true then hand, speed = swing.oh, offSpeed or 0 end
         hand.last  = br.game.GetTime()
