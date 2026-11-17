@@ -40,29 +40,13 @@ function combatLog:combatLog()
         combatLog:common(...)
         br.log.fights:combatEvent(...) -- the fight's scorecard (Fights.log)
 
-        -- best way is to split per class so lets make a selector for it
-        if class == 1 then      -- Warrior
-            combatLog:Warrior(...)
-        elseif class == 2 then  -- Paladin
-            combatLog:Paladin(...)
-        elseif class == 3 then  -- Hunter
+        -- the classes with something of their own to record
+        if class == 3 then      -- Hunter
             combatLog:Hunter(...)
         elseif class == 4 then  -- Rogue
             combatLog:Rogue(...)
-        elseif class == 5 then  -- Priest
-            combatLog:Priest(...)
-        elseif class == 6 then  -- Deathknight
-            combatLog:Deathknight(...)
-        elseif class == 8 then  -- Mage
-            combatLog:Mage(...)
-        elseif class == 9 then  -- Warlock
-            combatLog:Warlock(...)
         elseif class == 11 then -- Druid
             combatLog:Druid(...)
-        elseif class == 12 then -- Demon Hunter
-            combatLog:DemonHunter(...)
-        elseif class == 13 then -- Evoker
-            combatLog:Evoker(...)
         end
     end
     -- add event to the reader
@@ -388,60 +372,7 @@ function combatLog:common(...)
     end
 end
 
-function combatLog:Deathknight(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    -- Breath of Sindragosa Active Tracker
-    if spell == 152279 and sourceName == br.game.UnitName("player") then
-        if param == "SPELL_AURA_APPLIED" then
-            br.breathOfSindragosaActive = true
-        end
-        if param == "SPELL_AURA_REMOVED" then
-            br.breathOfSindragosaActive = false
-        end
-    end
-end
 
-function combatLog:DemonHunter(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    if sourceName ~= br.game.UnitName("player") then
-        return
-    end
-    if param == "SPELL_DAMAGE" then
-        if spell == 198813 then -- Vengeful Retreat
-            -- HackEnabled("NoKnockback", false)
-            return
-        end
-        return
-    end
-end
 
 function combatLog:Druid(...)
     local timeStamp,
@@ -471,9 +402,9 @@ function combatLog:Druid(...)
                     if br.functions.unit:GetObjectExists(destination) then
                         thisUnit = destination
                     elseif br.functions.unit:GetObjectExists("target") then
-                        thisUnit = br.game.GetObjectWithGUID("target")
+                        thisUnit = br.game.GetObjectWithGUID(br.game.UnitGUID("target"))
                     else
-                        thisUnit = br.game.GetObjectWithGUID("player")
+                        thisUnit = br.game.GetObjectWithGUID(br.game.UnitGUID("player"))
                     end
                     if br.runner ~= nil and br.functions.range:getDistance(thisUnit) < 40 then
                         local debuffID = br.runner.spells.debuffs
@@ -514,54 +445,8 @@ function combatLog:Druid(...)
             end
         end
     end
-    -----------------------
-    --[[ Moonkin ]]
-    if br.shroomsTable == nil then
-        br.shroomsTable = {}
-        br.shroomsTable[1] = {}
-    end
-    if source == guid and param == "SPELL_SUMMON" and (spell == 147349 or spell == 145205) then
-        br.shroomsTable[1].guid = destination
-        br.shroomsTable[1].x = nil
-        br.shroomsTable[1].y = nil
-        br.shroomsTable[1].z = nil
-    end
-    if
-        (param == "UNIT_DIED" or param == "UNIT_DESTROYED") and br.shroomsTable ~= nil and
-        br.shroomsTable[1].guid == destination
-    then
-        br.shroomsTable[1] = {}
-    end
-    if source == guid and class == 11 and br.game.C_SpecializationInfo.GetSpecialization() == 1 then
-        -- Starsurge Casted
-        if spell == 78674 and param == "SPELL_CAST_SUCCESS" then
-            if br.core then
-                br.core.lastStarsurge = br.game.GetTime()
-            end
-        end
-    end
 end
 
-function combatLog:Evoker(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    -- if br.functions.unit:GetUnitIsUnit(sourceName, "player") then
-    --     print("Param: "..tostring(param)..", Spell: "..tostring(spell)..", SpellName: "..tostring(spellName))
-    -- end
-end
 
 function combatLog:Hunter(...)
     local timeStamp,
@@ -579,161 +464,14 @@ function combatLog:Hunter(...)
     spellName,
     _,
     spellType = ... -- the event, read once by the dispatcher
-    --[[ Steady Focus ]]
-    if spell == 77767 and param == "SPELL_CAST_SUCCESS" then
-        if br.data.settings[br.loader.selectedSpec]["1stFocus"] ~= true then
-            br.data.settings[br.loader.selectedSpec]["1stFocus"] = true
-        else
-            br.data.settings[br.loader.selectedSpec]["1stFocus"] = false
-        end
-    end
     --[[ Dead Pet Reset ]]
     if br.game.UnitHealth("pet") > 0 then
         br.readers.combatLog.deadPet = false
     end
 end
 
-function combatLog:Mage(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    if source == guid then
-        -- Params
-        -- SPELL
-        -- SPEL_PERIODIC
-        -- SPELL_CAST_SUCCESS,
-        -- SPELL_DAMAGE,
-        -- SPELL_MISSED,
-        -- SPELL_AURA_REFRESH,
-        -- SPELL_AURA_APPLIED,
-        -- SPELL_AURA_APPLIED_DOSE,
-        -- SPELL_AURA_APPLIED_REMOVED,
-        if param == "SPELL" and spell == 30451 then
-            -- Print("Spell " ..GetTime())
-        end
-        if param == "SPEL_PERIODIC" and spell == 30451 then
-            --Print("Spell Periodic " ..GetTime())
-        end
-        if param == "SPELL_CAST_SUCCESS" and spell == 30451 then
-            --Print("Spell Cast Success " ..GetTime())
-        end
-        if param == "SPELL_DAMAGE" and spell == 30451 then
-            --Print("Spell Damage " ..GetTime())
-        end
-        if param == "SPELL_MISSED" and spell == 30451 then
-            --Print("Spell Missed " ..GetTime())
-        end
-        if param == "SPELL_AURA_REFRESH" and spell == 36032 then
-            --Print("Spell Aura Refresh " ..GetTime())
-        end
-        if param == "SPELL_AURA_APPLIED" and spell == 36032 then
-            --Print("Spell Aura Applied " ..GetTime())
-        end
-        if param == "SPELL_AURA_APPLIED_DOSE" and spell == 36032 then
-            --Print("Spell Aura Applied Dose " ..GetTime())
-        end
-        if param == "SPELL_AURA_REMOVED" and spell == 36032 then
-            --Print("Spell Aura Removed " ..GetTime())
-        end
-    end
-end
 
-function combatLog:Priest(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    -- last VT
-    if br.lastVTTime == nil then
-        br.lastVTTime = -999999999
-    end
-    if param == "SPELL_CAST_START" and spell == 34914 then
-        br.lastVTTarget = destination
-        br.lastVTTime = br.game.GetTime()
-    end
-    if param == "SPELL_CAST_FAILED" then
-        if spellType == "Interrupted" then
-            --print("You moved")
-            br.lastVTTarget = nil
-            br.lastVTTime = 0
-        end
-    end
-    if not br.discHealCount then
-        br.discHealCount = 0
-    end
-    if sourceName == br.game.UnitName("player") then
-        if br.unlocked then
-            local thisUnit = br.game.GetObjectWithGUID(destination)
-            if
-                thisUnit ~= nil and param == "SPELL_CAST_SUCCESS" and
-                (br.game.UnitIsFriend(thisUnit, "player") or br.game.UnitIsUnit(thisUnit, "player"))
-            then
-                --[[ Print("Friend Check: ".. tostring(UnitIsFriend(thisUnit,"player")))
-                Print("player Check: ".. tostring(UnitIsUnit(thisUnit,"player")))
-                Print("Adding 1 to heal counter") ]]
-                br.discHealCount = br.discHealCount + 1
-            elseif thisUnit ~= nil and param == "SPELL_CAST_SUCCESS" and not br.game.UnitIsFriend(thisUnit, "player") then
-                --[[ Print("Friend Check: ".. tostring(UnitIsFriend(thisUnit,"player")))
-                Print("player Check: ".. tostring(UnitIsUnit(thisUnit,"player")))
-                Print("Resetting Heal Count") ]]
-                br.discHealCount = 0
-            end
-        end
-    end
-end
 
-function combatLog:Paladin(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    -----------------------
-    --[[ Class Trinket ]]
-    if (source == guid and (spell == 35395 or spell == 53595)) then
-        br.previousT18classTrinket = destination
-    end
-    if (source == guid and param == "SPELL_HEAL" and (spell == 184910 or spell == 185101)) then
-        br.protPaladinClassTrinketProc = br.game.GetTime()
-    end
-    --[[ Double Jeopardy ]]
-    if spell == 20271 and source == guid and br.previousJudgmentTarget ~= destination then
-        br.previousJudgmentTarget = destination
-    end
-end
 
 function combatLog:Rogue(...)
     local timeStamp,
@@ -814,94 +552,6 @@ function combatLog:Rogue(...)
     end
 end
 
-function combatLog:Warlock(...) -- 9
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    if br.game.C_SpecializationInfo.GetSpecialization() == 3 then
-        -- last Immolate
-        if param == "SPELL_CAST_SUCCESS" and spell == 348 then
-            br.lastImmolateTarget = destination
-            br.lastImmolateTime = br.game.GetTime()
-        end
-    end
-    ---------------------
-    --[[ Pet Manager --]]
-    if source == guid and param == "SPELL_CAST_SUCCESS" then
-        if spell == 688 or spell == 112866 then
-            br.petSummoned = 1
-            br.petSummonedTime = br.game.GetTime()
-        end
-        if spell == 697 or spell == 112867 then
-            br.petSummoned = 2
-            br.petSummonedTime = br.game.GetTime()
-        end
-        if spell == 691 or spell == 112869 then
-            br.petSummoned = 3
-            br.petSummonedTime = br.game.GetTime()
-        end
-        if spell == 712 or spell == 112868 then
-            br.petSummoned = 4
-            br.petSummonedTime = br.game.GetTime()
-        end
-        if spell == 30146 or spell == 112870 then
-            br.petSummoned = 5
-            br.petSummonedTime = br.game.GetTime()
-        end
-    end
-end
 
-function combatLog:Warrior(...)
-    local timeStamp,
-    param,
-    hideCaster,
-    source,
-    sourceName,
-    sourceFlags,
-    sourceRaidFlags,
-    destination,
-    destName,
-    destFlags,
-    destRaidFlags,
-    spell,
-    spellName,
-    _,
-    spellType = ... -- the event, read once by the dispatcher
-    ----------------------------------
-    --[[ Bleed Recorder (Warrior) --]]
-    if destName == br.game.UnitName("player") then
-        br.reflectPlayer = true
-    elseif br.functions.misc:useTimer("reflect reset", 0.8) then
-        br.reflectPlayer = false
-    end
-    if br.game.C_SpecializationInfo.GetSpecialization("player") == 1 then
-        -- snapshot on spellcast
-        if source == guid and param == "SPELL_CAST_SUCCESS" then
-            -- but only record the snapshot if it successfully applied
-            if spell == 115767 then
-                br.deepWoundsCastAP = br.game.UnitAttackPower("player")
-            end
-        elseif
-            source == guid and (param == "SPELL_AURA_APPLIED" or param == "SPELL_AURA_REFRESH") and
-            br.deepWoundsCastAP ~= nil
-        then
-            if spell == 115767 then
-                br.deepWoundsStoredAP = br.deepWoundsCastAP
-            end
-        end
-    end
-end
 
 br.lifecycle:onStart(20, "combat log reader", function() combatLog:combatLog() end)

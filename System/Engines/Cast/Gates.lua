@@ -551,10 +551,6 @@ local function gateHardCC(ctx, thisUnit, castType, allTalents, allSpells) -- lua
 		local event = br.functions.combat.hasHardControl and select(2, br.functions.combat:hasHardControl())
 		return false, "HARD_CC", "cannotCast=true, " .. tostring(event and event.locType)
 	end
-	local incapacitated, locType = br.functions.combat:isIncapacitated(ctx.spellID)
-	if incapacitated then
-		return false, "HARD_CC", "isIncapacitated=true, " .. tostring(locType)
-	end
 	return true
 end
 

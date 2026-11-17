@@ -89,21 +89,6 @@ function common:commonReaders()
 	-- 	end
 	-- end
 	-- Frame:SetScript("OnEvent", Eclipse)
-	----------------------
-	--[[ timer Frame --]]
-	br.game.CreateFrame("Frame"):SetScript(
-		"OnUpdate",
-		function()
-			if br.uiDropdownTimer ~= nil then
-				br.uiTimerStarted = br.game.GetTime()
-			end
-			if br.uiTimerStarted and br.game.GetTime() - br.uiTimerStarted >= 0.5 then
-				br.game.clearChilds(br.uiDropdownTimer)
-				br.uiDropdownTimer = false
-				br.uiTimerStarted = nil
-			end
-		end
-	)
 	-----------------------
 	--[[ Merchant Show --]]
 	Frame = _merchantFrame  -- pre-registered at module load time
@@ -146,34 +131,6 @@ function common:commonReaders()
 		local param = br.game.GetGameMessageInfo(errorType)
 		local lastError = common.lastError
 		lastError.key, lastError.message, lastError.at = param, message, br.game.GetTime()
-		--br.game.print("|cffFF0000UI Error: " .. errorType .. " - " .. param)
-		if param == "ERR_PET_SPELL_DEAD" then
-			br.data.settings[br.loader.selectedSpec]["Pet Dead"] = true
-			br.data.settings[br.loader.selectedSpec]["Pet Whistle"] = false
-		end
-		if param == "PETTAME_NOTDEAD" .. "." then
-			br.data.settings[br.loader.selectedSpec]["Pet Dead"] = false
-			br.data.settings[br.loader.selectedSpec]["Pet Whistle"] = true
-		end
-		if param == "SPELL_FAILED_ALREADY_HAVE_PET" then
-			br.data.settings[br.loader.selectedSpec]["Pet Dead"] = true
-			br.data.settings[br.loader.selectedSpec]["Pet Whistle"] = false
-		end
-		if param == "PETTAME_CANTCONTROLEXOTIC" .. "." then
-			if br.data.settings[br.loader.selectedSpec]["Box PetManager"] < 5 then
-				br.data.settings[br.loader.selectedSpec]["Box PetManager"] = br.data.settings[br.loader.selectedSpec]
-				["Box PetManager"] + 1
-			else
-				br.data.settings[br.loader.selectedSpec]["Box PetManager"] = 1
-			end
-		end
-		if param == "PETTAME_NOPETAVAILABLE" .. "." then
-			br.data.settings[br.loader.selectedSpec]["Pet Dead"] = false
-			br.data.settings[br.loader.selectedSpec]["Pet Whistle"] = true
-		end
-		if param == "SPELL_FAILED_TARGET_NO_WEAPONS" then
-			br.functions.unit.isDisarmed = true
-		end
 	end
 	Frame:SetScript("OnEvent", UiErrorMessages)
 	---------------------------

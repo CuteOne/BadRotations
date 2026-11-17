@@ -6,7 +6,6 @@ local unit = br.functions.unit
 -- flee delay is 7 s; a fleeing mob runs until it finds help or the timer ends)
 local fleeEmoteAt = {}
 local FLEE_TIME = 10
-unit.isDisarmed = false
 
 -- Creature types, by the ID UnitCreatureType returns as its second value. Clients that return only the
 -- (localized) name are matched by these names instead.
