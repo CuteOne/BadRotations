@@ -30,6 +30,8 @@ local _, br = ...
 br.api.build.power = function(power,powerType,powerIndex)
     local isDKRunes = br.functions.unit:getClass("player") == "DEATHKNIGHT" and powerIndex == 5
     local isSoulShards = powerIndex == 7
+    -- Whose power is read: yours, except combo points, which are read on the unit they were built on
+    local function holder(thisUnit) return powerIndex == 4 and (thisUnit or "target") or "player" end
 
     --- True when the player can pay cost and still have keep left, counting what earlier casts are
     -- promised and the game hasn't charged yet (a bolt queued behind the current cast, Maul waiting on a
@@ -39,22 +41,25 @@ br.api.build.power = function(power,powerType,powerIndex)
     -- @number[opt=0] keep How much to keep back (a heal's cost, the mana to shift back into a form)
     -- @return boolean
     -- @usage if power.mana.affordable(cast.cost.lightningBolt(), cast.cost.healingWave()) then
-    power[powerType].affordable = function(cost, keep)
-        return br.functions.power:isAffordable(powerIndex, cost, keep)
+    -- @param[opt="target"] thisUnit Combo points only: the unit they were built on
+    power[powerType].affordable = function(cost, keep, thisUnit)
+        return br.functions.power:isAffordable(powerIndex, cost, keep, holder(thisUnit))
     end
 
     --- Gets the amount of specified power until max is reached
     -- @function power.<powerType>.deficit
+    -- @param[opt="target"] thisUnit Combo points only: the unit they were built on
     -- @return number
-    power[powerType].deficit = function()
-        return br.functions.power:getPowerMax("player",powerIndex) - br.functions.power:getPower("player",powerIndex)
+    power[powerType].deficit = function(thisUnit)
+        return br.functions.power:getPowerMax("player",powerIndex) - br.functions.power:getPower(holder(thisUnit),powerIndex)
     end
 
     --- Gets the amount with its fraction: Death Knight runes counting the next rune's recharge,
     -- soul shards with fragments (Destruction); other powers as power.<powerType>()
     -- @function power.<powerType>.frac
+    -- @param[opt="target"] thisUnit Combo points only: the unit they were built on
     -- @return number
-    power[powerType].frac = function()
+    power[powerType].frac = function(thisUnit)
         -- Death Knights
         if isDKRunes then
             return br.functions.power:getRuneFrac()
@@ -63,7 +68,7 @@ br.api.build.power = function(power,powerType,powerIndex)
         if isSoulShards then
             return br.functions.power:getSoulShardFrac()
         end
-        return br.functions.power:getPower("player",powerIndex)
+        return br.functions.power:getPower(holder(thisUnit),powerIndex)
     end
 
     --- Gets the maximum aount of the specified power
@@ -75,12 +80,13 @@ br.api.build.power = function(power,powerType,powerIndex)
 
     --- Gets the current amount of specified power as a percentage
     -- @function power.<powerType>.percent
+    -- @param[opt="target"] thisUnit Combo points only: the unit they were built on
     -- @return number
-    power[powerType].percent = function()
+    power[powerType].percent = function(thisUnit)
         if br.functions.power:getPowerMax("player",powerIndex) == 0 then
             return 0
         else
-            return ((br.functions.power:getPower("player",powerIndex) / br.functions.power:getPowerMax("player",powerIndex)) * 100)
+            return ((br.functions.power:getPower(holder(thisUnit),powerIndex) / br.functions.power:getPowerMax("player",powerIndex)) * 100)
         end
     end
 
@@ -116,8 +122,7 @@ br.api.build.power = function(power,powerType,powerIndex)
             if isDKRunes then
                 return br.functions.power:getTotalReadyRunes()
             else
-                local unit = powerIndex == 4 and (thisUnit or "target") or "player"
-                return br.functions.power:getPower(unit,powerIndex)
+                return br.functions.power:getPower(holder(thisUnit),powerIndex)
             end
         end,
     }

@@ -80,13 +80,13 @@ br.api.build.itemCharges = function(api, item, id)
     -- @function charges.<item>.count
     -- @return number
     charges.count = function()
-        return br.functions.item.itemCharges(id)
+        return br.functions.item:itemCharges(id)
     end
 
     --- Checks if item has charges or not.
     -- @function charges.<item>.exists
     -- @return boolean
     charges.exists = function()
-        return br.functions.item.itemCharges(id) > 0
+        return br.functions.item:itemCharges(id) > 0
     end
 end

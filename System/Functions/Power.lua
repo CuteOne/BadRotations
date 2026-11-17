@@ -20,8 +20,9 @@ end
 --- Whether the player can pay cost of a power type and still have keep left, counting what earlier casts
 --- are promised and the game hasn't charged yet (cast:getPromisedPower). A value BR may not use: false.
 -- if br.functions.power:isAffordable(0, cost, healCost) then
-function power:isAffordable(powerType, cost, keep)
-	local current = power:getPower("player", powerType)
+-- unit: whose power is read (combo points: the unit they are on); "player" when left out
+function power:isAffordable(powerType, cost, keep, unit)
+	local current = power:getPower(unit or "player", powerType)
 	if type(current) ~= "number" or not br.functions.misc:canUseValue(current) then return false end
 	return current - br.engines.cast:getPromisedPower(powerType) - (cost or 0) >= (keep or 0)
 end

@@ -155,7 +155,8 @@ br.api.build.unit = function(api)
         local spellCasting = br.engines.cast:getCastName(thisUnit)
         if spellID == nil then return spellCasting ~= nil end
         local spellName = br.functions.spell:getName(spellID)
-        return tostring(spellCasting) == tostring(spellName)
+        -- not "nil" == "nil": a unit that isn't casting, asked about a spell with no name
+        return spellCasting ~= nil and spellCasting == spellName
     end
 
     --- True while the unit casts a spell from the tank buster list (System/Lists/TankBusters.lua)

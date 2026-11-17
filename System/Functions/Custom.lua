@@ -239,15 +239,10 @@ function br.functions.DBM:getTimer(spellID, time)
 end
 
 function custom:BWCheck()
-    if #br.functions.DBM.Timer > 0 then
-        for i = 1, #br.functions.DBM.Timer do
-            if br.functions.DBM.Timer[i] ~= nil then
-                if br.functions.DBM.Timer[i].exptime < br.game.GetTime() then
-                    br.functions.DBM.Timer[i] = nil
-                end
-            else
-            end
-        end
+    -- removed, not set to nil: a hole in the list hides every timer after it from the # loops that read it
+    local timers, now = br.functions.DBM.Timer, br.game.GetTime()
+    for i = #timers, 1, -1 do
+        if timers[i].exptime < now then table.remove(timers, i) end
     end
 end
 

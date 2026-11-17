@@ -263,8 +263,9 @@ br.api.build.ui = function(api)
     ui.useTrinkets = function(trinket)
         for slotID = 13, 14 do
             -- local useTrinket = (opValue == 1 or (opValue == 2 and (ui.useCDs() or ui.useAOE())) or (opValue == 3 and ui.useCDs()))
+            -- with the enemies around you: without a count the default "AOE" setting was never true
             if api.use.able.slot(slotID)
-                and ui.alwaysCdAoENever("Trinket " .. slotID - 12)
+                and ui.alwaysCdAoENeverRange("Trinket " .. slotID - 12, 3, 8)
                 and api.equiped.item(trinket, slotID)
             then
                 return true
