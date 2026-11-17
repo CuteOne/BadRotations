@@ -662,12 +662,14 @@ end
 -- gate runner entirely and reuse the cached ctx.
 --
 -- WoW Lua is single-threaded and synchronous: no C-side game state changes
--- between two calls in the same rotation tick, so reusing the gate result is
--- always correct.  The cache TTL (50 ms) is intentionally shorter than the
--- engine update rate so that stale entries from previous ticks are never used.
+-- between two calls in the same frame, so reusing the gate result is correct
+-- until BR itself acts. An entry holds for its own frame (GetTime is the
+-- frame's time) and until the next send, item use or cast stop (cast.actions):
+-- a send promises power, which the gates of a later cast in the same tick
+-- must see (20 Rage: Maul passed, Demoralizing Roar went out, Maul was sent on
+-- the Rage already promised).
 -- ─────────────────────────────────────────────────────────────────────────────
 
-local GATE_CACHE_TTL = 0.05 -- seconds
 local gateCache = {}
 local nextSweep = 0 -- keys hold a unit (per-mob picks): entries of killed mobs are never asked for again
 
@@ -680,18 +682,18 @@ function E.gateCacheStore(key, ctx)
 	if now >= nextSweep then
 		nextSweep = now + 1
 		for k, entry in pairs(gateCache) do
-			if now >= entry.expiresAt then gateCache[k] = nil end
+			if entry.at ~= now then gateCache[k] = nil end
 		end
 	end
-	gateCache[key] = { ctx = ctx, expiresAt = now + GATE_CACHE_TTL }
+	gateCache[key] = { ctx = ctx, at = now, actions = br.engines.cast.actions }
 end
 
 -- Returns the cached ctx if valid, nil otherwise.
 function E.gateCacheGet(key)
 	local entry = gateCache[key]
-	if entry and br.game.GetTime() < entry.expiresAt then
+	if entry and entry.at == br.game.GetTime() and entry.actions == br.engines.cast.actions then
 		return entry.ctx
 	end
-	gateCache[key] = nil -- expired; clear slot
+	gateCache[key] = nil -- another frame, or BR acted since: clear slot
 	return nil
 end
