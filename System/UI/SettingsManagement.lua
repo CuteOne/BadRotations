@@ -123,18 +123,19 @@ local function tableSave(tbl, filename)
     br.game.WriteFile(filename, serialize(tbl), false)
 end
 
--- A table from file text written by serialize (nil for no text)
+-- How many previous versions of a settings file are kept, as <file>.bak1 .. .bakN
+local SETTINGS_BACKUPS = 3
+
+-- A table from file text written by serialize: nil for no text; nil, true for text that doesn't read back (a save
+-- cut short by a crash leaves half a file)
 local function parse(file, name)
     if file == nil or file == "" then
         return
     end
     local ftables = br.game.loadstring(file, name)
-    local tables
-    if (ftables) then
-        tables = ftables()
-    else
-        tables = {}
-    end
+    local ok, tables = false, nil
+    if ftables then ok, tables = pcall(ftables) end
+    if not ok or type(tables) ~= "table" or type(tables[1]) ~= "table" then return nil, true end
     for idx = 1, #tables do
         local tolinki = {}
         for i, v in pairs(tables[idx]) do
@@ -154,8 +155,20 @@ local function parse(file, name)
 end
 
 -- The Load Function
+-- A file that doesn't read back isn't "no file" (that would load defaults over it, and the next save would
+-- replace it): its newest backup that reads is loaded instead, and the player is told.
 local function tableLoad(sfile)
-    return parse(br.game.ReadFile(sfile), sfile)
+    local tbl, unreadable = parse(br.game.ReadFile(sfile), sfile)
+    if not unreadable then return tbl end
+    for i = 1, SETTINGS_BACKUPS do
+        local backup = parse(br.game.ReadFile(sfile .. ".bak" .. i), sfile)
+        if backup then
+            br.log:error("Settings file can't be read (damaged): " .. tostring(sfile) .. ". Loaded its backup .bak" .. i .. " instead.")
+            return backup
+        end
+    end
+    br.log:error("Settings file can't be read (damaged) and has no backup that reads: " .. tostring(sfile))
+    return nil
 end
 
 --- A small table this flavour keeps across sessions (Settings/<Flavour>/<name>.lua): what BR learned about
@@ -527,7 +540,6 @@ function settingsManagement:cleanSettings()
 end
 
 -- Number of backups kept per settings file (savedSettings.lua.bak1 is the newest)
-local SETTINGS_BACKUPS = 3
 -- Below this many saved values a file is too small for the emptied-settings guard to judge
 local GUARD_MIN_VALUES = 40
 
@@ -761,8 +773,8 @@ local function writeSettingsFile(path, data, label, allowEmpty)
 	local content = serialize(data)
 	local current = br.game.ReadFile(path)
 	if content == current then return true end
+	local onDisk, unreadable = parse(current, path)
 	if not allowEmpty then
-		local onDisk = parse(current, path)
 		local reverted, customised = countReverted(data.pages, onDisk and onDisk.pages)
 		if reverted >= GUARD_MIN_REVERTED and reverted >= customised / 2 then
 			br.log:error("Settings not saved (" .. label .. "): " .. reverted .. " of your " .. customised
@@ -777,7 +789,8 @@ local function writeSettingsFile(path, data, label, allowEmpty)
 			return false
 		end
 	end
-	if (allowEmpty or not backedUp[path]) and current ~= nil and current ~= "" then
+	-- a damaged file isn't kept as a backup: it would push a good one out
+	if (allowEmpty or not backedUp[path]) and current ~= nil and current ~= "" and not unreadable then
 		rotateBackups(path, current)
 		backedUp[path] = true
 	end
