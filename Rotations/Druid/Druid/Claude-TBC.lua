@@ -247,7 +247,13 @@ actionList.Defensive = function()
         end
         if caster then
             -- Healing in caster form: after leaving a form for it, or with no form known yet
-            if var.healing and healedHp >= ui.value("Heal Until") then var.healing = false end
+            -- Healing ends at Heal Until, or once the next heal and the shift back can't both be paid: without
+            -- that it stayed in caster form with nothing to cast for the rest of the fight
+            if var.healing and (healedHp >= ui.value("Heal Until")
+                or (wantForm ~= nil and not power.mana.affordable(cast.cost[heal](), cast.cost[wantForm]())))
+            then
+                var.healing = false
+            end
             local healing = var.healing or (wantForm == nil and ui.checked("Shift Out to Heal") and healedHp <= shiftAt)
             if healing then
                 local attacked = #enemies.yards5 > 0
