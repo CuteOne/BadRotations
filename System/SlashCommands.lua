@@ -297,40 +297,12 @@ local function handler(message, editbox)
 				elseif not notOnCD then
 					br.log:say("Queue", br.log.highlight(spellName) .. " not added, cooldown greater than gcd")
 				else
-					if #br.engines.cast.queue == 0 and notOnCD then
-						br.game.tinsert(
-							br.engines.cast.queue,
-							{
-								id = spellId,
-								name = spellName,
-								target = targetUnit,
-								castType = specialCast,
-								minUnits = minCount,
-								effectRng = range
-							}
-						)
+					if br.engines.cast:queuedIndex(spellId) then
+						br.log:say("Queue", br.log.highlight(spellName) .. " is already queued")
+					elseif notOnCD then
+						br.game.tinsert(br.engines.cast.queue, { id = spellId, name = spellName, target = targetUnit,
+							castType = specialCast, minUnits = minCount, effectRng = range })
 						br.log:say("Queue", "Added " .. br.log.highlight(spellName))
-					elseif #br.engines.cast.queue ~= 0 then
-						for i = 1, #br.engines.cast.queue do
-							if spellId == br.engines.cast.queue[i].id then
-								br.log:say("Queue", br.log.highlight(spellName) .. " is already queued")
-								break
-							elseif notOnCD then
-								br.game.tinsert(
-									br.engines.cast.queue,
-									{
-										id = spellId,
-										name = spellName,
-										target = targetUnit,
-										castType = specialCast,
-										minUnits = minCount,
-										effectRng = range
-									}
-								)
-								br.log:say("Queue", "Added " .. br.log.highlight(spellName))
-								break
-							end
-						end
 					end
 				end
 			end

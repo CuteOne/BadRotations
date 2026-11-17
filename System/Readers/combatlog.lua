@@ -334,28 +334,17 @@ function combatLog:common(...)
                     else
                         br.queueDest = destination
                     end
-                    if #br.engines.cast.queue == 0 and notOnCD then
+                    -- failing again takes it back out; the whole queue is looked at (2026-11-16: only its first
+                    -- entry was, so a second spell was added again on every failure)
+                    local muted = br.functions.misc:isChecked("Mute Queue")
+                    local queued = br.engines.cast:queuedIndex(spell)
+                    if queued then
+                        br.game.tremove(br.engines.cast.queue, queued)
+                        if not muted then br.log:say("Queue", "Removed " .. br.log.highlight(spellName)) end
+                    elseif notOnCD then
                         br.game.tinsert(br.engines.cast.queue, { id = spell, name = spellName, target = br.queueDest, queuedAt = br.game.GetTime() })
-                        if not br.functions.misc:isChecked("Mute Queue") then
-                            br.log:say("Queue", "Added " .. br.log.highlight(spellName))
-                        end
-                    elseif #br.engines.cast.queue ~= 0 then
-                        for i = 1, #br.engines.cast.queue do
-                            if spell == br.engines.cast.queue[i].id then
-                                br.game.tremove(br.engines.cast.queue, i)
-                                if not br.functions.misc:isChecked("Mute Queue") then
-                                    br.log:say("Queue", "Removed " .. br.log.highlight(spellName))
-                                end
-                                break
-                            elseif notOnCD then
-                                br.game.tinsert(br.engines.cast.queue, { id = spell, name = spellName, target = br.queueDest, queuedAt = br.game.GetTime() })
-                                if not br.functions.misc:isChecked("Mute Queue") then
-                                    br.log:say("Queue", "Added " .. br.log.highlight(spellName))
-                                end
-                                break
-                            end
-                        end
-                    elseif not br.functions.misc:isChecked("Mute Queue") and not notOnCD then
+                        if not muted then br.log:say("Queue", "Added " .. br.log.highlight(spellName)) end
+                    elseif not muted then
                         br.log:say("Queue", br.log.highlight(spellName) .. " not added, cooldown greater than gcd")
                     end
                 end

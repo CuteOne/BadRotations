@@ -7,6 +7,15 @@ local E = cast.internal
 -- Spells queued to cast (by /br queue or the Queue Casting option): { id, name, target, ... }
 cast.queue = cast.queue or {}
 
+--- Where spellID sits in the Queue Casting queue (1 = next), or nil when it isn't queued.
+-- if br.engines.cast:queuedIndex(spellID) then
+function cast:queuedIndex(spellID)
+	for i = 1, #cast.queue do
+		if cast.queue[i].id == spellID then return i end
+	end
+	return nil
+end
+
 -- True while a profile's .whileCasting cast or item use runs (API/Cast.lua, API/Use.lua): it may
 -- go out during the player's own cast or channel. Cleared each tick (Rotation:startRotation), in
 -- case a profile error left it set.
