@@ -413,6 +413,8 @@ end
 local TRAVEL_SENT_WINDOW = 2
 -- Travel or Aquatic Form, sent by BR (recorded, so it isn't taken for yours)
 local function castTravelForm(key, label)
+    -- Travel Form only works outdoors (2026-11-16: resent every second through a building, "Can only use outside")
+    if key == "travelForm" and not unit.outdoors() then return false end
     if cast[key]() then
         var.travelSent = { key = key, at = util.time() }
         ui.debug("Casting " .. label)

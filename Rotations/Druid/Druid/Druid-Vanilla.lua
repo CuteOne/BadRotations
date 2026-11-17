@@ -378,7 +378,7 @@ actionList.Extra = function()
 
     -- Travel Form
     if ui.checked("Travel Form") and not unit.inCombat() and not unit.mounted()
-        and not unit.swimming() and not unit.falling() and cast.able.travelForm()
+        and unit.outdoors() and not unit.swimming() and not unit.falling() and cast.able.travelForm()
         and not buff.travelForm.exists() and not buff.prowl.exists()
         and unit.moving() and unit.movingTime() > 2 and not unit.anyInAggroRange()
         and not (buff.markOfTheWild.refresh() and ui.checked("Mark of the Wild"))
