@@ -324,8 +324,14 @@ local function gateDoubleCast(ctx, thisUnit, castType, allTalents, allSpells) --
 	-- covered by the casting checks instead; measuring from when the last one landed
 	-- would block pre-casting the same spell behind itself.
 	if ctx.rawCastTime > 0 then return true end
-	local elapsed = br.game.GetTime() - ctx.lastCastTime
-	local window  = ctx.gcdMax + ctx.latency
+	-- From BR's own send when that is the cast that went off: the success event comes a round trip after the
+	-- send, and adding latency to that held a repeated instant (Claw after Claw) 0.1-0.2 s past the global
+	-- cooldown, while any other spell went out at its end. A key press or a failed send has no such send
+	-- before the success: measured from the success, with the latency, as before.
+	local from, window = ctx.lastCastTime, ctx.gcdMax + ctx.latency
+	local sentAt = E.sentAt and E.sentAt[ctx.spellID]
+	if sentAt ~= nil and sentAt <= from and from - sentAt <= 1 then from, window = sentAt, ctx.gcdMax end
+	local elapsed = br.game.GetTime() - from
 	if elapsed > window then return true end
 	return false, "DOUBLE_CAST",
 		string.format("cast %.2fs ago, window=%.2fs (GCD %.2fs + lat %.0fms)",
