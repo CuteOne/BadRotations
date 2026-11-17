@@ -258,7 +258,8 @@ end
 
 -- Gift of the Wild counts as Mark of the Wild (the game refuses a Mark over it)
 local function needsMarkOfTheWild(thisUnit)
-    if buff.giftOfTheWild.exists(thisUnit) and not buff.giftOfTheWild.refresh(thisUnit) then return false end
+    -- anyone's Gift: buff.exists counts only your own casts on other players by default
+    if buff.giftOfTheWild.exists(thisUnit, "any") and not buff.giftOfTheWild.refresh(thisUnit) then return false end
     return buff.markOfTheWild.refresh(thisUnit, nil, buffShare())
 end
 
@@ -854,7 +855,10 @@ actionList.BearForm = function()
     end
     -- Demoralizing Roar: an AoE around the player (10 yards), when any enemy in reach needs it, not
     -- just the target. As an AoE cast it won't go off while a mob that isn't fighting us is in reach.
-    if cast.able.demoralizingRoar.aoe(10) and debuff.demoralizingRoar.refreshCount(10) > 0 then
+    -- not again within 10 s: on a mob the debuff can't show on (immune, a stronger shout) it went out every tick
+    if cast.able.demoralizingRoar.aoe(10) and debuff.demoralizingRoar.refreshCount(10) > 0
+        and cast.timeSinceLast.demoralizingRoar() > 10
+    then
         if cast.demoralizingRoar.aoe(10) then
             ui.debug("Casting Demoralizing Roar")
             return true

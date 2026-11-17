@@ -785,7 +785,10 @@ actionList.BearForm = function()
     -- Demoralizing Roar
     -- Demoralizing Roar: an AoE around the player (10 yards), when any enemy in reach needs it, not
     -- just the target. As an "aoe" cast it won't go off while a mob that isn't fighting us is in reach.
-    if cast.able.demoralizingRoar("player", "aoe", 1, 10) and debuff.demoralizingRoar.refreshCount(10) > 0 then
+    -- not again within 10 s: on a mob the debuff can't show on (immune, a stronger shout) it went out every tick
+    if cast.able.demoralizingRoar("player", "aoe", 1, 10) and debuff.demoralizingRoar.refreshCount(10) > 0
+        and cast.timeSinceLast.demoralizingRoar() > 10
+    then
         if cast.demoralizingRoar("player", "aoe", 1, 10) then
             ui.debug("Casting Demoralizing Roar")
             return true

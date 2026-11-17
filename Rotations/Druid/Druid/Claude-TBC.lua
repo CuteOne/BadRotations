@@ -566,6 +566,7 @@ actionList.Bear = function()
     -- Demoralizing Roar on the enemies around you (refreshed at 2 s, wowsims), for a fight that lasts
     if ui.checked("Demoralizing Roar") and (several or lasts(enemy, 8) or unit.inGroup())
         and enemies.any(enemies.yards10, function(thisUnit) return debuff.demoralizingRoar.remain(thisUnit, "any") < 2 end)
+        and cast.timeSinceLast.demoralizingRoar() > 10 -- a mob it can't show on would take one every time there is Rage
     then
         if cast.demoralizingRoar() then say("demoralizingRoar") return true end
     end
