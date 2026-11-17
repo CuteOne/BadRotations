@@ -125,7 +125,7 @@ the levels before you pick a specialization.
 <tr><th rowspan="2">Druid</th><td>Feral</td><td>CuteOne</td><td>CuteOne</td><td>2026-11-01</td></tr>
 <tr><td>Starter</td><td>Initial Druid</td><td>CuteOne</td><td>2026-11-01</td></tr>
 <tr><th>Mage</th><td>Starter</td><td>Initial</td><td>CuteOne</td><td>2026-10-29</td></tr>
-<tr><th rowspan="2">Monk</th><td>WindWalker</td><td>CuteOne</td><td>CuteOne</td><td>2026-10-29</td></tr>
+<tr><th rowspan="2">Monk</th><td>Windwalker</td><td>CuteOne</td><td>CuteOne</td><td>2026-10-29</td></tr>
 <tr><td>Starter</td><td>Initial</td><td>CuteOne</td><td>2026-10-29</td></tr>
 <tr><th rowspan="2">Paladin</th><td>Retribution</td><td>CuteOne</td><td>CuteOne</td><td>2026-11-01</td></tr>
 <tr><td>Starter</td><td>Initial</td><td>CuteOne</td><td>2026-10-29</td></tr>
