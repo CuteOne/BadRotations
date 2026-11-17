@@ -12,7 +12,9 @@ local failedAt = {} -- spell ID -> when it last failed or was interrupted
 local failedReason = {} -- spell ID -> the combat log's reason for its last failure
 local lastFailure = { spellID = nil, at = nil, event = nil }
 local sentAt = {} -- spell ID -> when the game last fired UNIT_SPELLCAST_SENT for it (BR's send or a key press)
-local waitForSuccess -- the spell sent or started, until it goes off or stops
+-- Spells sent or started, until each goes off or stops. One per spell: a next-swing ability waits while others
+-- go out, and a cast that isn't an ability (a mount) must not stand for the ability before it
+local waiting = {}
 
 -- Spells the history leaves out (procs and reactions that aren't rotation choices)
 local IGNORED = { "counterspell", "iceBarrier", "shimmer" }
@@ -67,7 +69,7 @@ local function onCastEvent(event, _, a, b, c)
 	local spellID = event == "UNIT_SPELLCAST_SENT" and c or b
 	if spellID == nil or br.runner == nil or isIgnored(spellID) then return end
 	if event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
-		waitForSuccess = spellID
+		waiting[spellID] = true
 		-- into the history once, at the send (a cast-time spell also starts)
 		if event == "UNIT_SPELLCAST_SENT" then
 			sentAt[spellID] = br.game.GetTime()
@@ -75,16 +77,18 @@ local function onCastEvent(event, _, a, b, c)
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		noteCastAt(spellID)
-		if waitForSuccess == spellID then
-			waitForSuccess = nil
+		if waiting[spellID] then
+			waiting[spellID] = nil
 		else
 			-- no SENT for it (an instant the game cast without one, or one that went off after a failure)
 			addRecent(spellID)
 		end
 	else -- STOP, CHANNEL_STOP, FAILED, FAILED_QUIET, INTERRUPTED: it ended without going off
-		if waitForSuccess == spellID then
-			table.remove(recent, 1)
-			waitForSuccess = nil
+		if waiting[spellID] then
+			waiting[spellID] = nil
+			for i = 1, #recent do -- its own entry, wherever it is by now
+				if recent[i] == spellID then table.remove(recent, i) break end
+			end
 		end
 		if event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_FAILED_QUIET" or event == "UNIT_SPELLCAST_INTERRUPTED" then
 			local now = br.game.GetTime()
