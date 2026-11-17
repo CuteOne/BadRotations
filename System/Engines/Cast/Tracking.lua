@@ -523,7 +523,9 @@ function cast:handleCastError(message)
 	-- A cast on yourself can't be out of sight, facing the wrong way or out of range: never mark the player (the
 	-- error is your own key press: 2026-11-11, your Feral Charge's "Out of range" marked BR's Prowl on you)
 	if (UNIT_WIDE_REJECT[kind] or kind == "range") and lastSend.guid == br.game.UnitGUID("player") then return end
-	if kind ~= "aura" and (br.game.GetTime() - lastSend.at) > REJECT_ATTRIBUTION_WINDOW then return end
+	-- An error long after BR's send is about something else: your own key press (a lower-rank buff on a friend a
+	-- minute later marked BR's last Rejuvenation as bounced)
+	if (br.game.GetTime() - lastSend.at) > REJECT_ATTRIBUTION_WINDOW then return end
 	local duration
 	if kind == "aura" then
 		local remaining = strongerAuraRemaining(lastSend.spellID, lastSend.guid)
