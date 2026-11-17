@@ -904,14 +904,18 @@ end
 -- apart by your combo points: one that hits builds or spends them (an immune Rake still hits for its damage and
 -- gives its point, an immune Rip spends them), one avoided leaves them as they were at the send, and doesn't count
 -- (2026-11-14: five avoided against Giant Plains Creepers a few levels up, all with combo points unchanged, marked
--- a mob Rake and Rip landed on in between). Rage bleeds (Lacerate) have no such sign and count as before. Marks are kept across
+-- a mob Rake and Rip landed on in between). At full combo points a builder can't show its point, so unchanged points
+-- say nothing there and the cast counts (2026-11-16, Stone Fury, an elemental: twelve bleeds in one fight, never
+-- marked; Rakes at 5 points and every Rip read as avoided. An immune Rip did NOT spend its points on Forever, so below
+-- full points it still reads as avoided: the Energy at the send is in the BLEED line to settle that by the refund).
+-- Rage bleeds (Lacerate) have no such sign and count as before. Marks are kept across
 -- sessions in Settings/<Flavour>/BleedImmune.lua (a fact about the mob, not your character); delete the file
 -- to start over.
 local BLEED_CHECK_AFTER, BLEED_SEND_WINDOW, BLEED_IMMUNE_AFTER = 0.6, 1.0, 5
 local BLEED_FILE = "BleedImmune"
 local bleedNames, bleedNamesFor -- [ability name] = its debuff's name; the spell table it was built from
 local bleedPending = {}         -- { debuffName, spellName, guid, npcID, name, at, energy, combo, comboSent, byEnergy }
-local bleedSent                 -- { spellID, at, combo }: your combo points when the game took your last spell
+local bleedSent                 -- { spellID, at, combo, energy }: your combo points and Energy when the game took your last spell
 local bleedMisses = {}          -- [npcID] = misses in a row
 local bleedImmune               -- [npcID] = true; read from the file on first use
 
@@ -983,8 +987,12 @@ local function settleBleeds(now)
 				local npcID, marks = entry.npcID, bleedMarks()
 				local note = br.debug.cast and br.debug.cast.noteBleed
 				local energy, combo = bleedPower()
-				local power = (" | Energy %s -> %s, combo points %s -> %s"):format(tostring(entry.energy), tostring(energy),
-					tostring(entry.comboSent or entry.combo), tostring(combo))
+				local power = (" | Energy %s -> %s, combo points %s -> %s (Energy at the send %s)"):format(tostring(entry.energy),
+					tostring(energy), tostring(entry.comboSent or entry.combo), tostring(combo), tostring(entry.energySent))
+				-- unchanged combo points mean "avoided" only where a hit would have changed them
+				local comboMax = br.game.UnitPowerMax("player", 4)
+				comboMax = br.functions.misc:canUseValue(comboMax) and br.functions.misc:plainNumber(comboMax) or 5
+				if comboMax == nil or comboMax <= 0 then comboMax = 5 end
 				if landed then
 					if marks[npcID] then
 						marks[npcID] = nil
@@ -992,7 +1000,9 @@ local function settleBleeds(now)
 						if note then br.debug.cast:noteBleed(entry.name, npcID, entry.spellName, "landed: no longer counted bleed-immune" .. power) end
 					end
 					bleedMisses[npcID] = 0
-				elseif entry.byEnergy and entry.comboSent ~= nil and combo ~= nil and combo == entry.comboSent then
+				elseif entry.byEnergy and entry.comboSent ~= nil and combo ~= nil and combo == entry.comboSent
+					and entry.comboSent < comboMax
+				then
 					-- it didn't hit (dodged, parried or missed): says nothing about the mob, so the count stays
 					if note then
 						br.debug.cast:noteBleed(entry.name, npcID, entry.spellName, ("no %s after it, combo points unchanged since the send: avoided, not counted (%d in a row)")
@@ -1033,7 +1043,9 @@ local function noteBleedSucceeded(spellID)
 	if not npcID or npcID == 0 then return end
 	local energy, combo = bleedPower()
 	-- your combo points when the game took it (UNIT_SPELLCAST_SENT), and whether it costs Energy (combo points tell)
-	local comboSent = bleedSent and bleedSent.spellID == spellID and now - bleedSent.at <= BLEED_SEND_WINDOW and bleedSent.combo or nil
+	local sentNow = bleedSent and bleedSent.spellID == spellID and now - bleedSent.at <= BLEED_SEND_WINDOW
+	local comboSent = sentNow and bleedSent.combo or nil
+	local energySent = sentNow and bleedSent.energy or nil
 	local byEnergy = false
 	local costs = br.game.C_Spell.GetSpellPowerCost and br.game.C_Spell.GetSpellPowerCost(spellID)
 	for _, c in ipairs(type(costs) == "table" and costs or {}) do
@@ -1041,7 +1053,7 @@ local function noteBleedSucceeded(spellID)
 	end
 	bleedPending[#bleedPending + 1] = { debuffName = debuffName, spellName = spellName, guid = sentGUID,
 		npcID = npcID, name = br.game.UnitName(obj), at = now + BLEED_CHECK_AFTER, energy = energy, combo = combo,
-		comboSent = comboSent, byEnergy = byEnergy }
+		comboSent = comboSent, energySent = energySent, byEnergy = byEnergy }
 	-- looked at on time, not when next asked: a bleed that landed may have run out by then
 	br.game.C_Timer.After(BLEED_CHECK_AFTER, function() settleBleeds(br.game.GetTime()) end)
 end
@@ -1050,8 +1062,8 @@ br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SUCCEEDED" }, function(_, _, _, s
 -- SENT is (unit, target, castGUID, spellID): your combo points before the spell, for the bleed look
 br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SENT" }, function(_, _, _, _, spellID)
 	if spellID == nil or not br.functions.misc:canUseValue(spellID) then return end
-	local _, combo = bleedPower()
-	bleedSent = { spellID = spellID, at = br.game.GetTime(), combo = combo }
+	local energy, combo = bleedPower()
+	bleedSent = { spellID = spellID, at = br.game.GetTime(), combo = combo, energy = energy }
 end)
 
 --- True when thisUnit's kind of mob (NPC ID) took BLEED_IMMUNE_AFTER of your bleeds in a row without the
