@@ -249,6 +249,16 @@ function enemiesEngineFunctions:getEnemies(thisUnit, radius, checkNoCombat, faci
 			pCache = partitionCache[sourceKey]
 		end
 		enemiesTable = derivePartitionResult(pCache, radius, facing)
+	elseif thisUnit ~= nil then
+		-- Any other anchor (your target, a unit): the same source walked once, by the AoE rule from that unit
+		local source = checkNoCombat and br.engines.enemiesEngine.units or br.engines.enemiesEngine.enemy
+		for _, v in pairs(source) do
+			local vUnit = v.unit
+			if vUnit and not unitFuncs:GetUnitIsDeadOrGhost(vUnit) and dummyAllowed(vUnit, targetIsDummy)
+				and aoeDistance(thisUnit, vUnit) < radius and (not facing or unitFuncs:getFacing("player", vUnit)) then
+				enemiesTable[#enemiesTable + 1] = vUnit
+			end
+		end
 	end
 
 	-- FIXED: Improved fallback to include enemies not yet in validated tables
