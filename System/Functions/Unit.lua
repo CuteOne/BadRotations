@@ -230,7 +230,8 @@ local CAST_ON_GROUP = 5
 -- The first unit a "cast on" choice allows for a helpful spell: you first, then the choice's unit, or for the group
 -- its members in the healing engine's order (lowest health first; members whose role is in opts.roles before the
 -- rest, in that order). Each must pass canHelp, needs(unit) (does it want the spell) and able(unit) (can it take
--- the spell now: cast.able.<spell>, which judges range and sight). A unit that fails is passed over for the next,
+-- the spell now: cast.able.<spell>, which judges range and sight), and never a PvP-flagged player while you aren't
+-- flagged (helpFlagsPvP). A unit that fails is passed over for the next,
 -- so one dead or out-of-sight member doesn't hold up the rest. nil when none qualifies.
 -- opts (optional): self = false leaves you out, others = false keeps it to you (say, a key option not held),
 -- roles = { "TANK", ... }, dead = true picks dead players to resurrect instead of living ones (canRes).
@@ -238,7 +239,8 @@ local CAST_ON_GROUP = 5
 function unit:getCastOnUnit(choice, needs, able, opts)
 	local canCast = (opts ~= nil and opts.dead) and unit.canRes or unit.canHelp
 	local function fits(thisUnit)
-		return canCast(unit, thisUnit) and (needs == nil or needs(thisUnit)) and (able == nil or able(thisUnit))
+		return canCast(unit, thisUnit) and not unit:helpFlagsPvP(thisUnit)
+			and (needs == nil or needs(thisUnit)) and (able == nil or able(thisUnit))
 	end
 	if (opts == nil or opts.self ~= false) and fits("player") then return "player" end
 	if opts ~= nil and opts.others == false then return nil end
@@ -1358,6 +1360,14 @@ function unit:pvpBothFlagged(thisUnit)
 	local isPvP, ffa = br.game.UnitIsPVP, br.game.UnitIsPVPFreeForAll
 	if isPvP and isPvP("player") and isPvP(thisUnit) then return true end
 	return (ffa and ffa("player") and ffa(thisUnit)) and true or false
+end
+
+-- True when a helpful spell on thisUnit would PvP flag you: it is flagged and you aren't (the user's rule,
+-- 2026-11-16: never get flagged by buffing someone). False when the client doesn't say.
+-- if not br.functions.unit:helpFlagsPvP("target") then
+function unit:helpFlagsPvP(thisUnit)
+	local isPvP = br.game.UnitIsPVP
+	return isPvP ~= nil and not isPvP("player") and isPvP(thisUnit) and true or false
 end
 
 function unit:isInAggroRange(thisUnit, offset, hostileOnly)

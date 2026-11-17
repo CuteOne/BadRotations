@@ -26,8 +26,9 @@ br.api.build.units = function(api)
 
     --- The unit a "cast on" dropdown option (choices = "CastOn") puts a helpful spell on now, or nil: you first,
     -- then the option's target, mouseover or focus, or for You + Group each member (lowest health first). Each one
-    -- must be a friendly player you can help (alive, online, not charmed), want it (needs) and be castable (able,
-    -- usually cast.able.<spell>, which judges range and sight); one that fails is passed over for the next.
+    -- must be a friendly player you can help (alive, online, not charmed, not PvP flagged while you aren't), want it
+    -- (needs) and be castable (able, usually cast.able.<spell>, which judges range and sight); one that fails is
+    -- passed over for the next.
     -- @function units.castOn
     -- @string thisOption - Name of the dropdown option.
     -- @param needs - function(unit) returning true if that unit wants the spell (nil: anyone).
