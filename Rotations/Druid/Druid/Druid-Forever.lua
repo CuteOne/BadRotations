@@ -907,6 +907,8 @@ local OPENS_BEHIND = { ravage = true, shred = true }
 local STEALTH_WAIT, STEALTH_STILL = 4, 1.5
 local function stealthWait(spellName)
     if unit.isUnit("targettarget", "player") then return false end
+    -- The game refused it from where BR counts as behind: no spot BR could wait for, open from the front now
+    if unit.behindRefused("target") then return false end
     local guid, now = unit.guid("target"), util.time()
     local w = var.stealthWait
     if w == nil or w.guid ~= guid then
