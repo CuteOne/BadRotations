@@ -7621,25 +7621,29 @@ local C49 = {}
 --- ```
 ---@param cost? number What the spell costs (cast.cost.<spell>())
 ---@param keep? number How much to keep back (a heal's cost, the mana to shift back into a form)
+---@param thisUnit? string Combo points only: the unit they were built on
 ---@return boolean
-function C49.affordable(cost, keep) end
+function C49.affordable(cost, keep, thisUnit) end
 
 --- Gets the amount of specified power until max is reached
+---@param thisUnit? string Combo points only: the unit they were built on
 ---@return number
-function C49.deficit() end
+function C49.deficit(thisUnit) end
 
 --- Gets the amount with its fraction: Death Knight runes counting the next rune's recharge,
 --- soul shards with fragments (Destruction); other powers as power.<powerType>()
+---@param thisUnit? string Combo points only: the unit they were built on
 ---@return number
-function C49.frac() end
+function C49.frac(thisUnit) end
 
 --- Gets the maximum aount of the specified power
 ---@return number
 function C49.max() end
 
 --- Gets the current amount of specified power as a percentage
+---@param thisUnit? string Combo points only: the unit they were built on
 ---@return number
-function C49.percent() end
+function C49.percent(thisUnit) end
 
 --- Gets the current rate of regeneration for the specified power, per second (in combat)
 ---@return number
