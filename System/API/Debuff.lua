@@ -154,6 +154,8 @@ br.api.build.debuffs = function(debuff, k, v)
         if thisUnit == nil then thisUnit = 'target' end
         if sourceUnit == nil then sourceUnit = 'player' end
         local remain = debuff.remain(thisUnit, sourceUnit)
+        -- Your own debuff that keeps not taking on this unit isn't asked for again for a while (cast:debuffTakes)
+        if sourceUnit == 'player' and not br.engines.cast:debuffTakes(thisUnit, v, remain > 0) then return false end
         return remain == 0 or remain <= (debuff.pandemic(thisUnit, sourceUnit) * 0.3) - 0.5
     end
 

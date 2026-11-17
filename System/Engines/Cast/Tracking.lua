@@ -249,6 +249,7 @@ E.sentToUnit = {} -- spell ID -> the unit BR last sent it at, as asked (for a GU
 E.lastBotActionAt = nil
 -- spell name -> when BR last sent it: a pre-cast's SENT comes at the queue's handover, maybe as another rank's ID
 local sentNameAt = {}
+local sentNameID = {} -- spell name -> the ID BR last sent it as (the rank that went out)
 
 -- How long after BR sent a spell what the game says about it is still about BR's send (cast:isBotSend), by what
 -- the game says: its UNIT_SPELLCAST_SENT (fired during the call, or at a pre-cast's handover), or a refusal (a
@@ -269,7 +270,7 @@ function E.noteBotAction(spellID)
 	if spellID ~= nil then
 		E.sentAt[spellID] = now
 		local name = br.functions.spell:getName(spellID)
-		if name ~= nil then sentNameAt[name] = now end
+		if name ~= nil then sentNameAt[name], sentNameID[name] = now, spellID end
 	end
 end
 
@@ -291,6 +292,64 @@ function E.isBotSend(spellID, window)
 	local name = br.functions.spell:getName(spellID)
 	sentAt = name ~= nil and sentNameAt[name] or nil
 	return sentAt ~= nil and now - sentAt <= span
+end
+
+--- Debuffs that didn't take. Debuff.lua's refresh asks for a debuff of yours whenever it isn't on the unit; on a unit
+--- it can't show on (immune, another player's stronger effect, the debuff limit) that is every time there is power
+--- for it. BR's own cast of the same name that went off and left no debuff on the unit it was sent at (or, sent at
+--- yourself or at no unit, on a unit asked about) counts a miss for that unit; the debuff seen there clears the
+--- count. One or two misses are dodges, parries and resists, recast at once. From DEBUFF_MISSES in a row the debuff
+--- isn't asked for on that unit until DEBUFF_HOLD after the last such cast; then it is tried once more. Only a
+--- debuff named as its spell (Rake, Moonfire, Demoralizing Roar) is followed: no list says which spell puts which
+--- debuff on.
+local DEBUFF_SETTLE, DEBUFF_MISSES, DEBUFF_HOLD = 0.6, 3, 30
+local untaken = {} -- debuff spell ID -> { [unit GUID] = { misses, castAt } }
+local untakenSweepAt = 0
+
+--- Debuff.lua's refresh: whether your debuff debuffID is worth asking for on thisUnit; present says it is there now.
+-- if not br.engines.cast:debuffTakes(thisUnit, debuffID, remain > 0) then return false end
+function cast:debuffTakes(thisUnit, debuffID, present)
+	local byUnit = untaken[debuffID]
+	if present and byUnit == nil then return true end -- nearly every ask: nothing kept for this debuff
+	local misc = br.functions.misc
+	local guid = br.game.UnitGUID(thisUnit)
+	if guid == nil or not misc:canUseValue(guid) then return true end
+	if present then
+		byUnit[guid] = nil
+		return true
+	end
+	local name = br.functions.spell:getName(debuffID)
+	local sentID = name and sentNameID[name]
+	if sentID == nil then return true end
+	local now = br.game.GetTime()
+	local entry = byUnit and byUnit[guid]
+	-- BR's latest send of it that went off (the success follows the send), and has had time to show
+	local sentAt, castAt, sentTo = E.sentAt[sentID], cast:getLastCastTime(sentID), E.sentTo[sentID]
+	local wentOff = sentAt ~= nil and castAt >= sentAt and castAt - sentAt <= E.BOT_WINDOWS.refused
+	local aimedHere = sentTo == nil or (misc:canUseValue(sentTo) and (sentTo == guid or sentTo == br.game.UnitGUID("player")))
+	if wentOff and aimedHere and now - castAt >= DEBUFF_SETTLE and (entry == nil or entry.castAt ~= castAt) then
+		if byUnit == nil then
+			byUnit = {}
+			untaken[debuffID] = byUnit
+		end
+		entry = entry or { misses = 0 }
+		byUnit[guid] = entry
+		entry.misses, entry.castAt = entry.misses + 1, castAt
+		if entry.misses >= DEBUFF_MISSES and br.debug.cast and br.debug.cast.noteUntaken then
+			pcall(br.debug.cast.noteUntaken, br.debug.cast, thisUnit, name, entry.misses, DEBUFF_HOLD)
+		end
+		-- units long gone go here (a miss is rare), so a debuff with nothing kept is back on the short path
+		if now >= untakenSweepAt then
+			untakenSweepAt = now + DEBUFF_HOLD
+			for id, units in pairs(untaken) do
+				for unitGUID, kept in pairs(units) do
+					if now - kept.castAt > 2 * DEBUFF_HOLD then units[unitGUID] = nil end
+				end
+				if next(units) == nil then untaken[id] = nil end
+			end
+		end
+	end
+	return not (entry ~= nil and entry.misses >= DEBUFF_MISSES and now - entry.castAt < DEBUFF_HOLD)
 end
 
 -- BR's last send with a cast time, and when: "Can't do that while moving" is about that one, not the

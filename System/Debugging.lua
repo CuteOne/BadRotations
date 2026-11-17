@@ -1132,6 +1132,12 @@ function br.debug.cast:noteBleed(unitName, npcID, spellName, what)
     castWrite(("BLEED %s → %s (NPC %s): %s"):format(printable(spellName), printable(unitName or "?"), tostring(npcID), what))
 end
 
+-- A debuff of yours that keeps not showing on a unit after BR's cast (cast:debuffTakes, Engines/Cast/Tracking.lua)
+function br.debug.cast:noteUntaken(thisUnit, debuffName, misses, hold)
+    castWrite(("DEBUFF NOT TAKING %s → %s: not on it after %d casts in a row, not asked for again for %d s"):format(
+        printable(debuffName), printable(br.game.UnitName(thisUnit) or "?"), misses, hold))
+end
+
 -- A spell sent (cast dispatcher): written when BR counts it as a heal, or its description speaks of healing
 function br.debug.cast:noteHealSent(spellID, thisUnit, castShowing)
     if healLines >= HEAL_LINES then return end
