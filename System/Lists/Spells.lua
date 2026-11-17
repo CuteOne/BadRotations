@@ -74,6 +74,8 @@ function br.lists:loadExpansionSpells()
         if not loadFile(classPath, expansion .. " " .. class .. " Class") then
             br.log:warning(class .. " Class.lua not found for " .. expansion)
         end
+        -- a class with no list yet still gets an (empty) one: the spell compiler reads it for every profile
+        br.lists.spells[class] = br.lists.spells[class] or { Shared = {} }
     end
 
     -- 3. CLASS/SpecName.lua — only on expansions with a spec system
@@ -85,23 +87,33 @@ function br.lists:loadExpansionSpells()
     end
 end
 
+-- The spec's file name: its key in br.lists.spec, found by spec ID. The client's own spec name is translated
+-- (Feral is "Wildheit" on a German client), so it is only the fallback while no spec ID is known.
+local function specFileName(class, clientName)
+    local specID = br.loader and br.loader.selectedSpecID
+    for name, id in pairs(br.lists.spec and br.lists.spec[class] or {}) do
+        if id == specID then return name end
+    end
+    return clientName
+end
+
 -- Lazy-loads a single spec file. Safe to call multiple times; skips if already
 -- loaded this session. Only meaningful when br.client.rules.hasSubSpecs == true.
 function br.lists:loadSpecSpells(specName)
     if not br.client.rules.hasSubSpecs then return end
 
-    specName = sanitizeSpecName(specName)
+    local class = br.game.select(2, br.game.UnitClass("player"))
+    if not class then return end
+    specName = specFileName(class, sanitizeSpecName(specName))
     if specName == "" or br.lists._loadedSpecs[specName] then return end
 
     local base, sep = getFilesLocation()
     local expBase = base .. sep .. "Expansions" .. sep .. br.client.flavour
-    local class   = br.game.select(2, br.game.UnitClass("player"))
-    if not class then return end
 
     local specPath = expBase .. sep .. class .. sep .. specName .. ".lua"
-    if loadFile(specPath, br.client.flavour .. " " .. class .. " " .. specName) then
-        br.lists._loadedSpecs[specName] = true
-    else
+    -- tried once, found or not: a spec with no file (a class's Initial) would warn on every profile load
+    br.lists._loadedSpecs[specName] = true
+    if not loadFile(specPath, br.client.flavour .. " " .. class .. " " .. specName) then
         br.log:warning(specName .. ".lua not found for " .. class .. " in " .. br.client.flavour)
     end
 end
