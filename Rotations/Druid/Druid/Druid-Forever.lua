@@ -1006,12 +1006,15 @@ actionList.CatOpener = function()
     return openerWaits("claw")
 end -- End Action List - Cat Opener
 
--- The enemies in melee fighting you or your group (no fodder): a Cat cleave at 2 or 3 of them
+-- The enemies in melee fighting you or your group (no fodder) that you face: a Cat cleave at 2 or 3 of them. One
+-- behind you can't be hit, and BR doesn't turn you: a switch to it left the Cat idle on it (2026-11-16 18:26, 15 s).
 local function cleavePack()
     local pack = {}
     for i = 1, #enemies.yards5 do
         local thisUnit = enemies.yards5[i]
-        if not unit.fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit) then
+        if not unit.fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit)
+            and unit.facing(thisUnit)
+        then
             pack[#pack + 1] = thisUnit
         end
     end
