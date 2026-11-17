@@ -464,6 +464,13 @@ if not healingEngine.metaTable1 then
 end
 
 -- Before the profile runs, so heal decisions see this tick's group health
+-- "HE Active" unticked: still once a second, because unit.lowest, the tank list and the dead-member lookup read
+-- the members' health, role and distance whatever the option says
+local slowUpdateAt
 br.lifecycle:onTick(20, "healing engine", function()
-	if br.functions.misc:isChecked("HE Active") then healingEngine.friend:Update() end
+	local now = br.game.GetTime()
+	if br.functions.misc:isChecked("HE Active") or slowUpdateAt == nil or now - slowUpdateAt >= 1 then
+		slowUpdateAt = now
+		healingEngine.friend:Update()
+	end
 end)

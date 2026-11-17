@@ -113,7 +113,7 @@ function br.ui:createConfigWindow()
     local function callHealingEngine()
         -- Healing Engine
         section = br.ui:section("Healing Engine", { window = br.ui.window.config })
-        br.ui:checkbox(section, "HE Active", { tip = "Uncheck to disable Healing Engine.\nCan improves FPS if you dont rely on Healing Engine." })
+        br.ui:checkbox(section, "HE Active", { tip = "Unticked, the group is read once a second instead of every tick.\nCan improve FPS if you don't rely on the Healing Engine." })
         --br.ui:createCheckbox(section, "Handle Sorting in Healing Engine", "Uncheck this to handle sorting at the profile level if dev has made special sorting")
         --br.ui:createDropdownWithout(section, "Sort Health By", { "Percent HP","Absolute HP"}, 1, "Sort HP by Percent or Absolute")
         br.ui:checkbox(section, "Heal Pets", { tip = "Check this to Heal Pets." })
