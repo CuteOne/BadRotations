@@ -116,6 +116,10 @@ end
 -- refusal, though: running in at Prowl speed moves half a yard every tick, and Ravage went out three
 -- times in 0.3 s onto a walking mob (2026-11-16), each refused.
 local BEHIND_MOVE, BEHIND_TURN = 0.5, math.rad(10)
+-- Refused while BR's own check still says you are behind: the unit's facing as BR reads it isn't what the server
+-- goes by, so nothing BR sees can end the hold early, and it lasts this long. 2026-11-16: Ravage refused on standing
+-- mobs with you 107-178 degrees off their facing (a Giant Yeti six times in 3.4 s, each step releasing the hold).
+local BEHIND_MISTRUST = 10
 
 local function behindState(thisUnit)
 	local unitFns = br.functions.unit
@@ -138,7 +142,7 @@ end
 
 local function behindChanged(guid, thisUnit)
 	local was = behindAtRefusal[guid]
-	if was == nil then return false end
+	if was == nil or was.mistrusted then return false end
 	if br.game.GetTime() - was.at < br.functions.misc:getRoundTripHold() then return false end
 	local now = behindState(thisUnit)
 	return (now.px - was.px) ^ 2 + (now.py - was.py) ^ 2 >= BEHIND_MOVE ^ 2
@@ -190,6 +194,16 @@ function cast:noteInterrupted(spellID)
 	cast:setRejected("cancelled", spellID, lastSend.guid)
 	local key = rejectionKey("cancelled", spellID, lastSend.guid)
 	if key then targetAtCancel[key] = lastSend.unit ~= "player" and br.game.UnitGUID("target") end
+end
+
+--- True while the game's "You must be behind your target" on thisUnit holds although BR's own check says you are
+--- behind it: BR can't tell where behind is for this unit, so waiting to get there is pointless.
+-- if br.engines.cast:isBehindMistrusted("target") then -- open from the front
+function cast:isBehindMistrusted(thisUnit)
+	if next(behindAtRefusal) == nil then return false end
+	local guid = br.game.UnitGUID(thisUnit)
+	local was = guid and br.functions.misc:canUseValue(guid) and behindAtRefusal[guid]
+	return was ~= nil and was ~= false and was.mistrusted == true and cast:isRejected("behind", nil, thisUnit)
 end
 
 -- True while a stronger aura on the unit refused this spell (Buff.lua's refresh checks it).
@@ -594,7 +608,12 @@ function cast:handleCastError(message)
 	if kind == "behind" then
 		br.debug.cast:noteNotBehind(lastSend.spellID, lastSend.guid)
 		local refusedUnit = br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(lastSend.guid)
-		behindAtRefusal[lastSend.guid] = refusedUnit and behindState(refusedUnit) or nil
+		local state = refusedUnit and behindState(refusedUnit) or nil
+		if state and br.functions.unit:getFacing(refusedUnit, "player") == false then
+			state.mistrusted = true
+			duration = BEHIND_MISTRUST
+		end
+		behindAtRefusal[lastSend.guid] = state
 	end
 	-- Moving is about the player, not the unit: that spell waits on every unit. It's about BR's last send with a
 	-- cast time (an instant can go out on the move), when there was one just now.

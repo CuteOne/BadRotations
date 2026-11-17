@@ -414,6 +414,13 @@ function C59.interruptable(thisUnit, castPercent) end
 ---@return boolean
 function C59.inVehicle() end
 
+--- Whether the game has just refused a behind-only cast of yours on the unit although BR's own check says you
+--- are behind it (for about 10 seconds). BR can't tell where behind is for that unit then: don't wait to get
+--- behind it, use what works from the front.
+---@param thisUnit? string The unit to check
+---@return boolean
+function C59.behindRefused(thisUnit) end
+
 --- Check if a unit is behind another unit
 ---@param thisUnit? string The unit being checked for facing (typically the target), defaults to "target" if nil
 ---@param otherUnit? string The reference unit (typically "player"), defaults to "player" if nil

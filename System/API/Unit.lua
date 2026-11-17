@@ -642,6 +642,16 @@ br.api.build.unit = function(api)
         return br.functions.unit:inVehicle()
     end
 
+    --- Whether the game has just refused a behind-only cast of yours on the unit although BR's own check says you
+    -- are behind it (for about 10 seconds). BR can't tell where behind is for that unit then: don't wait to get
+    -- behind it, use what works from the front.
+    -- @function unit.behindRefused
+    -- @param[opt="target"] thisUnit The unit to check
+    -- @return boolean
+    unit.behindRefused = function(thisUnit)
+        return br.engines.cast:isBehindMistrusted(thisUnit or "target")
+    end
+
     --- Check if a unit is behind another unit
     -- @function unit.isBehind
     -- @param thisUnit The unit being checked for facing (typically the target), defaults to "target" if nil
