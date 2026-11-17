@@ -1029,7 +1029,7 @@ function E.verifyCastStarted(spellID, snapshot, expectedSpellName)
 	expectedSpellName = expectedSpellName or br.functions.spell:getName(spellID)
 	local gcdAfter = br.functions.spell:getGlobalCD()
 	local castNameAfter, _, _, _, _, _, _, _, castSpellIdAfter = br.game.UnitCastingInfo("player")
-	local channelNameAfter, _, _, _, _, _, _, _, channelSpellIdAfter = br.game.UnitChannelInfo("player")
+	local channelNameAfter, _, _, _, _, _, _, channelSpellIdAfter = br.game.UnitChannelInfo("player") -- its 8th value
 	local castingAfter = castNameAfter ~= nil
 	local channelingAfter = channelNameAfter ~= nil
 	local spellCdAfter = (br.functions.spell and br.functions.spell.getSpellCD) and (br.functions.spell:getSpellCD(spellID) or 0) or 0

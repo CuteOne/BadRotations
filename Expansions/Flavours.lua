@@ -63,6 +63,8 @@ local RULES = {
     -- cast's end (TBC Anniversary: Melee.log SWING AROUND CAST, 2026-10-26). nil where unmeasured; the
     -- swing reader then leaves the timer as it is, and Melee.log's lines settle it.
     castResetsSwing       = { nil, TBC = true },
+    -- the shortest the global cooldown gets with haste, in seconds (Retail's floor is 0.75 s; 1 s before)
+    minGlobalCooldown     = { 1, Retail = 0.75 },
 }
 br.client.rules = {}
 for name, rule in pairs(RULES) do

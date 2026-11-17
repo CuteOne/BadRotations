@@ -453,7 +453,8 @@ function spell:getGCDSpellID()
 	return class and list.byClass[class] or list.byClass.DRUID
 end
 
--- max: the full GCD. 1 s on Energy (Rogues, Cat Form, Brewmaster and Windwalker), else 1.5 s less haste. By the power
+-- max: the full GCD. 1 s on Energy (Rogues, Cat Form, Brewmaster and Windwalker), else 1.5 s less haste, down to the
+-- client's floor (rules.minGlobalCooldown). By the power
 -- you use, not names: the class and spec names are the client's language (a German Rogue read 1.5 s).
 function spell:getGlobalCD(max)
 	if max == true then
@@ -461,7 +462,7 @@ function spell:getGlobalCD(max)
 		if powerType and powerType.Energy ~= nil and br.game.UnitPowerType("player") == powerType.Energy then
 			return 1
 		else
-			return math.max(math.max(1, 1.5 / (1 + br.game.UnitSpellHaste("player") / 100)), 0.75)
+			return math.max(br.client.rules.minGlobalCooldown or 1, 1.5 / (1 + br.game.UnitSpellHaste("player") / 100))
 		end
 	end
 	return br.functions.spell:getSpellCD(spell:getGCDSpellID())

@@ -33,7 +33,7 @@ local steps = br.client.professionSteps
 -- Leather Scraps
 steps[#steps + 1] = function(_, totals)
     if not br.functions.misc:isChecked("Leather Scraps") then return false end
-    if (totals[LEATHER_SCRAPS] or 0) >= SCRAPS_NEEDED and br.game.IsUsableItem(LEATHER_SCRAPS) then
+    if (totals[LEATHER_SCRAPS] or 0) >= SCRAPS_NEEDED and br.game.C_Item.IsUsableItem(LEATHER_SCRAPS) then
         br.game.UseItemByName(LEATHER_SCRAPS)
         return true
     end
@@ -45,7 +45,7 @@ steps[#steps + 1] = function(slots)
     if not br.functions.misc:isChecked("Fish Oil") then return false end
     for i = 1, #slots do
         local itemID = slots[i].itemID
-        if OIL_FISH[itemID] and br.game.IsUsableItem(itemID) then
+        if OIL_FISH[itemID] and br.game.C_Item.IsUsableItem(itemID) then
             br.game.UseItemByName(itemID)
             return true
         end
