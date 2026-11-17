@@ -40,6 +40,7 @@ engine.ttd        = {} -- pointer -> samples used by record:unitTtd (Enhanced Ti
 
 local GetTime = br.game.GetTime
 local tinsert = br.game.tinsert
+local CANDIDATE_RANGE = 50 -- yards: past it a unit is tracked but can't be an enemy candidate
 local pX, pY, pZ, pCR, autoLoot -- player position / combat reach / Auto Loot, set once per pulse
 local playerPointer, targetPointer -- the player's and their target's pointers, set once per pulse
 
@@ -190,7 +191,7 @@ function Record:update(now, inCombat, hasGroup, fps)
 	local isPlayerTarget = targetPointer ~= nil and unit == targetPointer
 
 	-- Candidate: close, alive, not a critter, and passes misc:enemyListCheck (damaged units always do)
-	if self.distance <= 50 and not isDead and not self.isCritter then
+	if self.distance <= CANDIDATE_RANGE and not isDead and not self.isCritter then
 		local isCandidate = units[unit] ~= nil
 		local interval = candidateInterval(hasGroup, fps)
 		if inCombat then
@@ -347,10 +348,13 @@ function engine:scan(now, fps, inRaid)
 			and not UnitIsPlayer(unit) and UnitIsVisible(unit)
 		then
 			local x, y, z = ObjectPosition(unit)
-			local inReach = x ~= nil and pX ~= nil and math.sqrt(((x - pX) ^ 2) + ((y - pY) ^ 2) + ((z - pZ) ^ 2)) <= maxDistance
+			local distance = x ~= nil and pX ~= nil and math.sqrt(((x - pX) ^ 2) + ((y - pY) ^ 2) + ((z - pZ) ^ 2)) or math.huge
+			-- The track limit is for far units: records only leave when their unit does, so a list full of far
+			-- ones must not keep out a unit within a candidate's reach (an add spawning on you in a raid)
+			local hasRoom = distance <= CANDIDATE_RANGE or #engine.recordList < limit
 			-- A corpse you may loot is tracked too (Auto Loot), even when the game no longer counts it
 			-- as attackable: one that died out of view or before a /reload was never tracked alive
-			if inReach and #engine.recordList < limit and not br.functions.unit:isCritter(unit)
+			if distance <= maxDistance and hasRoom and not br.functions.unit:isCritter(unit)
 				and (br.game.UnitCanAttack("player", unit) or (br.game.UnitGUID(unit) and string.match(br.game.UnitGUID(unit), "Pet"))
 					or (autoLoot and br.game.UnitIsDeadOrGhost(unit) and br.game.CanLootUnit(br.game.UnitGUID(unit))))
 			then
@@ -398,7 +402,13 @@ function engine:Update()
 		local record = recordList[i]
 		if record.nextUpdate == nil or now >= record.nextUpdate then
 			local delay = ((math.random() * 0.25) + 0.75) * updateRate * raidMultiplier
-			if record.candidateAt == nil or engine.units[record.unit] == nil then delay = delay * 0.25 end
+			-- A unit too far to be a candidate waits longer (it never gets candidateAt, so it sat on the new
+			-- unit's fast rate for as long as it was in view: ~10 game calls per far mob, every pulse)
+			if (record.distance or 0) > CANDIDATE_RANGE then
+				delay = delay * 4
+			elseif record.candidateAt == nil or engine.units[record.unit] == nil then
+				delay = delay * 0.25
+			end
 			record.nextUpdate = now + delay
 			-- Gone, or the pointer now belongs to a different unit (its record's facts would be wrong):
 			-- forget it; the scan picks a new unit up again
