@@ -408,7 +408,7 @@ end
 
 -- Action List - Interrupts / CC
 actionList.Interrupts = function()
-    if ui.useInterrupt() and util.timer("Interrupts", unit.gcd(true)) then
+    if ui.useInterrupt() then
         -- Viper Sting: drain mana off casting enemies (SV/ranged utility; not a CC break)
         if ui.checked("Viper Sting") and unit.valid(units.dyn40)
             and not unit.friend(units.dyn40)

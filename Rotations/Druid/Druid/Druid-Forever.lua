@@ -286,6 +286,9 @@ end
 -- While travelling, only a heal at the Healing Touch threshold leaves the form; the rest waits until you stop.
 -- A Travel Form left out of combat puts BR in travelling mode (var.travelMode, see Forms): back to it once you move on.
 local HEAL_SHIFT_HOLD = 1.5
+-- After a shift to Bear for a Bash, Forms leaves you in Bear this long (the shift's global cooldown and the Bash):
+-- it runs before the interrupts and would shift straight back to the toggle's form
+local BASH_SHIFT_HOLD = 2.5
 local function casterCast(spellKey, thisUnit, label, free, emergency, isHeal)
     if inForm or (isHeal and buff.moonkinForm.exists()) then
         if travelling and not (isHeal and unit.hpAfterHeals(thisUnit) <= ui.value("Healing Touch")) then return false end
@@ -474,6 +477,7 @@ actionList.Forms = function()
     if keepAquatic or buff.travelForm.exists() or unit.gcd() > 0 or unit.isCasting("player") then return false end
     -- Just left a form for a heal that hasn't gone out yet: wait for it rather than shift straight back
     if var.leftFormForHealAt and util.time() - var.leftFormForHealAt < HEAL_SHIFT_HOLD then return false end
+    if var.bashShiftAt and util.time() - var.bashShiftAt < BASH_SHIFT_HOLD then return false end
     if not ((unit.moving() and unit.movingTime() > ui.value("Shift Wait Time")) or unit.inCombat() or unit.anyInAggroRange(5)) then
         return false
     end
@@ -734,7 +738,7 @@ end -- End Action List - Utility
 
 -- Action List - Interrupts
 actionList.Interrupts = function()
-    if not (ui.useInterrupt() and util.timer("Interrupts", unit.gcd(true))) then return false end
+    if not (ui.useInterrupt()) then return false end
     local thisUnit
     local inBear = buff.bearForm.exists()
     local interruptAt = ui.value("Interrupt At")
@@ -762,10 +766,12 @@ actionList.Interrupts = function()
             -- Bash requires Bear Form; only shift when the player allowed it.
             if not inBear then
                 if cast.able.bearForm() and cast.bearForm() then
+                    var.bashShiftAt = util.time()
                     ui.debug("Shifting to Bear Form for Bash interrupt")
                     return true
                 end
             elseif cast.bash(thisUnit) then
+                var.bashShiftAt = nil
                 ui.debug("Casting Bash on " .. unit.name(thisUnit))
                 return true
             end

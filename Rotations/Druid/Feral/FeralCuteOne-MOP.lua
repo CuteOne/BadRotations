@@ -645,7 +645,7 @@ end -- End Action List - Defensive
 
 -- * Action List - Interrupts
 actionList.Interrupts = function()
-    if ui.useInterrupt() and util.timer("Interrupts", unit.gcd(true))
+    if ui.useInterrupt()
         and not (buff.prowl.exists() or buff.shadowmeld.exists())
     then
         local thisUnit

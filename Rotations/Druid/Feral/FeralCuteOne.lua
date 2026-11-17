@@ -562,7 +562,7 @@ end     -- End Action List - Defensive
 
 -- Action List - Interrupts
 actionList.Interrupts = function()
-    if ui.useInterrupt() and util.timer("Interrupts", unit.gcd(true)) then
+    if ui.useInterrupt() then
         local thisUnit
         -- Skull Bash
         if ui.checked("Skull Bash") and cast.able.skullBash() then

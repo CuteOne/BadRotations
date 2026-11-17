@@ -622,7 +622,7 @@ end -- End Action List - Defensive
 
 -- * Action List - Interrupts
 actionList.Interrupts = function()
-    if not (ui.useInterrupt() and util.timer("Interrupts", unit.gcd(true))) then return false end
+    if not (ui.useInterrupt()) then return false end
     local interruptAt = ui.value("Interrupt At")
     local isBearForm  = buff.bearForm.exists() or buff.direBearForm.exists()
     -- Feral Charge (Bear): a caster 8-25 yards away
