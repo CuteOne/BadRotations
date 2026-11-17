@@ -181,6 +181,13 @@ function misc:isMoving(Unit)
 end
 
 br.lifecycle:onTick(85, "dungeon queues", function() misc:AcceptQueues() end)
+-- The moving, standing and fall clocks restart only when read in the other state, and profiles read them behind
+-- "unit.moving() and ...": read here every tick, a move or a stop is seen whoever asks
+br.lifecycle:onTick(5, "movement clocks", function()
+	misc:getMovingTime()
+	misc:getStandingTime()
+	fallHeight()
+end)
 
 function misc:isOutdoors()
 	return br.game.IsOutdoors()
