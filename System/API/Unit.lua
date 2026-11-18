@@ -215,6 +215,17 @@ br.api.build.unit = function(api)
         return br.functions.misc:getCritChance()
     end
 
+    --- The crowd control on a unit, from BR's long-CC list: "cc" (out of the fight: polymorph, sap, trap...),
+    -- "fear" (out of the fight but running loose), "root" (held in place), or false. "Don't break CCs"
+    -- already keeps BR's own picks off such units; this is for a profile's own rules (holding area
+    -- attacks near one, say).
+    -- @function unit.crowdControlled
+    -- @param thisUnit The unit to check, defaults to "target" if nil
+    -- @return string|boolean "cc", "fear", "root" or false
+    unit.crowdControlled = function(thisUnit)
+        return br.functions.misc:isLongTimeCCed(thisUnit or "target")
+    end
+
     --- Get a dead player in your group, to resurrect
     -- @function unit.deadGroupMember
     -- @number range Yards to look within

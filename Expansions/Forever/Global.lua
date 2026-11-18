@@ -80,6 +80,8 @@ br.lists.spells.Shared = {
                 willToSurvive     = 1259718, -- Human
             },
             buffs            = {
+                blessingOfFreedom = 1044,  -- Paladin: immune to movement impairing effects
+                escapeArtist      = 20589, -- Gnome racial
                 -- ancientHysteria                = 90355,
                 -- battlePotionOfAgility          = 279152,
                 -- battlePotionOfIntellect        = 279151,
@@ -167,6 +169,7 @@ br.lists.spells.Shared = {
                 -- hissingRune  = { 6839, 6837, 6838 },
             },
             debuffs          = {
+                exposeArmor       = {8647, 8649, 8650, 11197, 11198}, -- Rogue, Ranks 1-5 (doesn't stack with Sunder Armor)
                 -- bloodOfTheEnemy   = 297108,
                 -- concentratedFlame = 295368,
                 -- conductiveInk     = 302565,
