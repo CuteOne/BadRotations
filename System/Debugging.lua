@@ -1381,10 +1381,13 @@ local function onCastEvent(event, a, b)
         if printable(b) ~= inProgressText then return end
         local now = br.game.GetTime()
         local casting, remain = currentCast(now)
-        castWrite(("REFUSED (%s): casting %s | BR's last send %s, GCD then %.2fs, window %.2fs | send before that %s"):format(
+        -- no spell of BR's sent in the last second: the refused action is the player's own or an interact
+        -- (2026-11-18: four lines during "Opening" casts read as if BR's send from 30 s before was refused)
+        local notBR = (lastSend == nil or now - lastSend.at > 1) and " | not a spell BR sent (your own action, or an interact)" or ""
+        castWrite(("REFUSED (%s): casting %s | BR's last send %s, GCD then %.2fs, window %.2fs | send before that %s%s"):format(
             printable(b), casting and ("%s, %.2fs left"):format(casting, remain or -1) or "nothing",
             describeSend(lastSend, now), lastSend and lastSend.gcd or -1, lastSend and lastSend.window or -1,
-            describeSend(previousSend, now)))
+            describeSend(previousSend, now), notBR))
     elseif a == "player" then
         if event == "UNIT_SPELLCAST_DELAYED" then pushbacks = pushbacks + 1 else pushbacks = 0 end
     end
@@ -1443,9 +1446,19 @@ end
 -- left for Abolish Poison, then Cat Form cast again without it): what BR knew of that spell when
 -- something else went out instead. Profile conditions (the poison still there, ...) aren't visible here.
 local leftFormFor -- { spellID, at, form }
-function br.debug.form:noteLeftFormFor(spellID)
+-- formSpellID: the form left, read before the cancel (after it the game already says no form)
+function br.debug.form:noteLeftFormFor(spellID, formSpellID)
     if spellID == nil then return end
-    leftFormFor = { spellID = spellID, at = br.game.GetTime(), form = formName(br.game.GetShapeshiftForm()) }
+    leftFormFor = { spellID = spellID, at = br.game.GetTime(),
+        form = formSpellID and printable(br.functions.spell:getName(formSpellID)) or formName(br.game.GetShapeshiftForm()) }
+end
+
+local function isFormSpell(spellID)
+    for i = 1, br.game.GetNumShapeshiftForms() do
+        local _, _, _, formSpellID = br.game.GetShapeshiftFormInfo(i)
+        if formSpellID == spellID then return true end
+    end
+    return false
 end
 
 -- A form left for a spell, then nothing sent at all (2026-11-07, Forever: Bear Form left for Healing Touch as a
@@ -1478,7 +1491,9 @@ function br.debug.form:watch()
         br.functions.spell:getGlobalCD() or 0))
 end
 
--- Dispatch, just before each send
+-- Dispatch, just before each send. A line only when that send is a form: back into one without the spell it was
+-- left for. Another out-of-form spell first (a second buff, a heal over-the-time behind a heal) is the profile's
+-- order, not a problem (2026-11-18: 12 such lines in 4 hours).
 function br.debug.form:noteSendAfterLeaving(spellID)
     local left = leftFormFor
     if left == nil then return end
@@ -1486,7 +1501,7 @@ function br.debug.form:noteSendAfterLeaving(spellID)
     local spellFns = br.functions.spell
     local name = spellFns:getName(left.spellID)
     local after = br.game.GetTime() - left.at
-    if after > 5 or name == nil or name == spellFns:getName(spellID) then return end
+    if after > 5 or name == nil or name == spellFns:getName(spellID) or not isFormSpell(spellID) then return end
     local usable, noPower = br.game.C_Spell.IsSpellUsable(left.spellID)
     local cd = br.game.C_Spell.GetSpellCooldown and br.game.C_Spell.GetSpellCooldown(left.spellID)
     if type(cd) ~= "table" then cd = nil end

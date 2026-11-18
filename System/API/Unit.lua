@@ -120,7 +120,7 @@ br.api.build.unit = function(api)
         local spellRef = br.functions.spell:getSpellIdFromRef(outOfFormSpell)
         -- Until a form is up again, other casts leave the mana to shift back (see cast:getReshiftOwed)
         br.engines.cast:setReshiftOwed(formSpellID, spellRef)
-        if br.debug.form then br.debug.form:noteLeftFormFor(spellRef) end
+        if br.debug.form then br.debug.form:noteLeftFormFor(spellRef, formSpellID) end
         br.log:debug("Cancel Form [" .. tostring(spellRef and br.functions.spell:getName(spellRef) or spellRef) .. "]")
         return true
     end
