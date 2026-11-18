@@ -269,8 +269,8 @@ local function runCastFunction(self, thisUnit, castType, minUnits, effectRng, sp
 	end
 
 	-- The combat log said this kind of mob is immune to this spell (cast:noteImmune)
-	if castType ~= "pet" and br.engines.cast:isRejected("immune", spellID, thisUnit) then
-		E.recordRefusal(spellID, "IMMUNE", "the combat log said it is immune to this spell")
+	if castType ~= "pet" and br.engines.cast:isImmune(spellID, thisUnit) then
+		E.recordRefusal(spellID, "IMMUNE", "the combat log said this kind of mob is immune to this spell")
 		return false
 	end
 

@@ -1222,7 +1222,7 @@ end
 function br.debug.cast:noteImmune(spellID, guid, byKind)
     local unit = guid and br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid)
     castWrite(("IMMUNE %s → %s: %s"):format(printable(br.functions.spell:getName(spellID)), unit and unitName(unit) or "?",
-        byKind and "not sent at that kind of mob for 5 min" or "not sent at that unit for 10 sec"))
+        byKind and "not sent at that kind of mob again this session" or "not sent at that unit for 10 sec"))
 end
 
 -- The game refused a BR cast with "Target is too low level" (2026-11-14: Mark of the Wild on a low-level Warlock), at

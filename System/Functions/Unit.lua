@@ -913,8 +913,8 @@ end
 -- shows going out (SPELL_CAST_SUCCESS) with no miss, and no debuff at the look, was refused by the mob: the NPC ID is
 -- marked at once, as on a miss it calls IMMUNE. (2026-11-18, Elemental Slave: a Rake there logs its cast and its
 -- damage and nothing about the bleed.) Any other miss is avoided, not counted.
--- shortcut: a mob under a passing immunity to everything gets marked too; tell the two apart (did your other
--- attacks land?) if a mob that does bleed is ever found in the file.
+-- A mob's passing immunity to everything (a shield, a phase) would mark it too: such a unit belongs in
+-- br.lists.noTouchUnits, which keeps it out of targeting while that lasts.
 -- Marks are kept across
 -- sessions in Settings/<Flavour>/BleedImmune.lua (a fact about the mob, not your character); delete the file
 -- to start over.
