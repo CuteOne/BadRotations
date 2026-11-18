@@ -111,6 +111,12 @@ end)
 -- engine ~5.5 ms in them), one hitch after the load (184 ms, BR 3.4 ms of it).
 local HITCH_SECONDS, SPIKE_MS, SPIKE_LINE_MS, FLUSH_MS, SUMMARY_SECONDS, QUIET_SECONDS = 0.12, 10, 20, 5, 60, 15
 local perfWrite
+-- A minute out of combat with this many spikes starts the deep profile (Logs/Cpu.log, Debugging.lua) by itself, up to
+-- AUTO_PROFILE_RUNS times a session: the idle spike bursts (2026-11-16 on: ~11 ms rotation ticks, up to one a second,
+-- with every other log silent) come and go, and nobody is at the keyboard for /br cpu all when they do.
+local AUTO_PROFILE_SPIKES, AUTO_PROFILE_SECONDS, AUTO_PROFILE_RUNS = 20, 30, 2
+local autoProfiles = 0
+
 local function perfLine(text)
     perfWrite = perfWrite or (br.log and br.log.file and br.log:file("Perf.log", 2000))
     if perfWrite then perfWrite(text) end
@@ -200,6 +206,14 @@ local function perfFrame(elapsed, total)
                 perf.spikes, perf.sizes[1], perf.sizes[2], perf.sizes[3], perfStepSummary(), perf.hitches,
                 perf.hitchMax * 1000, perf.flushes, perf.flushes > 0 and perf.flushTotal / perf.flushes or 0,
                 perf.flushMax, perfContext()))
+        local cpu = br.debug and br.debug.cpu
+        if perf.spikes >= AUTO_PROFILE_SPIKES and autoProfiles < AUTO_PROFILE_RUNS and cpu and cpu.profileAll
+            and not br.game.UnitAffectingCombat("player")
+        then
+            autoProfiles = autoProfiles + 1
+            perfLine(("deep profile started by itself after %d spikes in the minute (Logs\\Cpu.log)"):format(perf.spikes))
+            cpu:profileAll(AUTO_PROFILE_SECONDS)
+        end
         perfReset(now)
     end
 end
