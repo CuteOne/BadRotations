@@ -235,12 +235,39 @@ local function divider(text)
 	addLine("— " .. text .. " —", log.colors.muted .. "— |r" .. log.colors.text .. text .. "|r" .. log.colors.muted .. " —|r")
 end
 
+-- The send a cast event is about: the oldest waiting one for that spell, by ID or by name (a send by
+-- name has no ID, and can come back as another rank)
+local function findAwaiting(spellID)
+	local name
+	for i = 1, #awaiting do
+		local entry = awaiting[i]
+		if entry.spellID ~= nil and entry.spellID == spellID then return i end
+		name = name or log.printable(br.functions.spell:getName(spellID) or "")
+		if entry.name == name then return i end
+	end
+end
+
+-- The red error just before a failed cast: its reason
+local function recentError()
+	return lastError and GetTime() - lastErrorAt <= ERROR_WAIT and lastError or nil
+end
+
+-- The cast system's own word that a send started nothing (Dispatch.lua "Cast Failed")
+local SEND_FAILED = "CAST_FAILED"
+
 --- A spell the cast system refused (Gates.lua recordRefusal). One row per spell and reason: again
 -- only after the spell was sent or refused for something else. Called for every refusal, so the
 -- repeat check comes first and is cheap.
 -- lasting: a refusal that holds until the profile is fixed (a cone/rect cast without its shape):
 -- shown once a session rather than again every fight
 function rotation:refused(spellID, spellName, reason, detail, lasting)
+	-- A send that started nothing is that send's own row, failed: not a refusal row beside a "no answer" one
+	-- (2026-11-18: War Stomp "Can't do that while moving" counted as 1 refused + 1 no answer, three times)
+	local i = reason == SEND_FAILED and findAwaiting(spellID)
+	if i then
+		local why = recentError()
+		return addRow(tremove(awaiting, i), "failed" .. (why and (": " .. why) or ""), "error", "failed", why)
+	end
 	local shown = refusedShown[spellID]
 	if shown and shown.reason == reason then return end
 	local name = log.printable(spellName)
@@ -386,18 +413,6 @@ function rotation:endTick()
 	expireAnswers(GetTime())
 end
 
--- The send a cast event is about: the oldest waiting one for that spell, by ID or by name (a send by
--- name has no ID, and can come back as another rank)
-local function findAwaiting(spellID)
-	local name
-	for i = 1, #awaiting do
-		local entry = awaiting[i]
-		if entry.spellID ~= nil and entry.spellID == spellID then return i end
-		name = name or log.printable(br.functions.spell:getName(spellID) or "")
-		if entry.name == name then return i end
-	end
-end
-
 -- Spells of the player's that aren't casts worth a row: auto attack, auto shot / wand
 local function isAutomatic(spellID)
 	local autoAttack = br.functions.spell.getHighestSpellID and br.functions.spell:getHighestSpellID("autoAttack")
@@ -436,7 +451,7 @@ local function onEvent(event, a, b, c)
 		local result = event == "UNIT_SPELLCAST_CHANNEL_START" and "channelling" or "done"
 		addRow(entry, result, "success", entry.n and result or "you")
 	elseif entry ~= nil then
-		local why = lastError and GetTime() - lastErrorAt <= ERROR_WAIT and lastError or nil
+		local why = recentError()
 		local reason = why and (": " .. why) or ""
 		if event == "UNIT_SPELLCAST_INTERRUPTED" then
 			addRow(entry, "interrupted" .. reason, "warning", "interrupted", why)
