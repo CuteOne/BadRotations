@@ -908,7 +908,11 @@ end
 -- say nothing there and the cast counts (2026-11-16, Stone Fury, an elemental: twelve bleeds in one fight, never
 -- marked; Rakes at 5 points and every Rip read as avoided. An immune Rip did NOT spend its points on Forever, so below
 -- full points it still reads as avoided: the Energy at the send is in the BLEED line to settle that by the refund).
--- Rage bleeds (Lacerate) have no such sign and count as before. Marks are kept across
+-- Rage bleeds (Lacerate) have no such sign and count as before. Where BR reads the combat log, its word on the
+-- bleed comes first (unit:noteBleedMiss): "IMMUNE" marks the NPC ID at once, any other miss is avoided, not counted.
+-- shortcut: a mob under a passing immunity to everything reads IMMUNE too and gets marked; tell the two apart (did
+-- your other attacks land?) if a mob that does bleed is ever found in the file.
+-- Marks are kept across
 -- sessions in Settings/<Flavour>/BleedImmune.lua (a fact about the mob, not your character); delete the file
 -- to start over.
 local BLEED_CHECK_AFTER, BLEED_SEND_WINDOW, BLEED_IMMUNE_AFTER = 0.6, 1.0, 5
@@ -917,6 +921,7 @@ local bleedNames, bleedNamesFor -- [ability name] = its debuff's name; the spell
 local bleedPending = {}         -- { debuffName, spellName, guid, npcID, name, at, energy, combo, comboSent, byEnergy }
 local bleedSent                 -- { spellID, at, combo, energy }: your combo points and Energy when the game took your last spell
 local bleedMisses = {}          -- [npcID] = misses in a row
+local bleedLogMiss = {}         -- [unit GUID] = { spellName, missType, at }: the combat log's last miss of your bleed on it
 local bleedImmune               -- [npcID] = true; read from the file on first use
 
 -- The marks, read from this flavour's file the first time they're needed
@@ -980,6 +985,10 @@ local function settleBleeds(now)
 			i = i + 1
 		else
 			table.remove(bleedPending, i)
+			local logged = bleedLogMiss[entry.guid]
+			bleedLogMiss[entry.guid] = nil
+			local logMiss = logged and logged.spellName == entry.spellName
+				and now - logged.at <= BLEED_CHECK_AFTER + BLEED_SEND_WINDOW and logged.missType or nil
 			local obj = unit:getObjectFromGUID(entry.guid)
 			-- a unit gone or dead by now tells nothing (the debuff falls off with death)
 			if obj and unit:GetObjectExists(obj) and not unit:GetUnitIsDeadOrGhost(obj) then
@@ -989,6 +998,7 @@ local function settleBleeds(now)
 				local energy, combo = bleedPower()
 				local power = (" | Energy %s -> %s, combo points %s -> %s (Energy at the send %s)"):format(tostring(entry.energy),
 					tostring(energy), tostring(entry.comboSent or entry.combo), tostring(combo), tostring(entry.energySent))
+					.. (logMiss and (", combat log: " .. logMiss) or "")
 				-- unchanged combo points mean "avoided" only where a hit would have changed them
 				local comboMax = br.game.UnitPowerMax("player", 4)
 				comboMax = br.functions.misc:canUseValue(comboMax) and br.functions.misc:plainNumber(comboMax) or 5
@@ -1000,6 +1010,18 @@ local function settleBleeds(now)
 						if note then br.debug.cast:noteBleed(entry.name, npcID, entry.spellName, "landed: no longer counted bleed-immune" .. power) end
 					end
 					bleedMisses[npcID] = 0
+				elseif logMiss == "IMMUNE" then
+					bleedMisses[npcID] = BLEED_IMMUNE_AFTER
+					if not marks[npcID] then
+						marks[npcID] = true
+						saveBleedMarks()
+					end
+					if note then br.debug.cast:noteBleed(entry.name, npcID, entry.spellName, "the combat log says immune: counted bleed-immune (kept in Settings)" .. power) end
+				elseif logMiss then
+					if note then
+						br.debug.cast:noteBleed(entry.name, npcID, entry.spellName, ("the combat log says %s: avoided, not counted (%d in a row)")
+							:format(logMiss, bleedMisses[npcID] or 0) .. power)
+					end
 				elseif entry.byEnergy and entry.comboSent ~= nil and combo ~= nil and combo == entry.comboSent
 					and entry.comboSent < comboMax
 				then
@@ -1065,6 +1087,16 @@ br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SENT" }, function(_, _, _, _, spe
 	local energy, combo = bleedPower()
 	bleedSent = { spellID = spellID, at = br.game.GetTime(), combo = combo, energy = energy }
 end)
+
+--- The combat log's word on a spell of yours that missed destGUID (Readers/combatlog), kept for the bleed look when
+--- the spell is one of your bleeds.
+function unit:noteBleedMiss(destGUID, spellName, missType)
+	local misc = br.functions.misc
+	if destGUID == nil or spellName == nil or missType == nil then return end
+	if not (misc:canUseValue(destGUID) and misc:canUseValue(spellName) and misc:canUseValue(missType)) then return end
+	if not currentBleedNames()[spellName] then return end
+	bleedLogMiss[destGUID] = { spellName = spellName, missType = missType, at = br.game.GetTime() }
+end
 
 --- True when thisUnit's kind of mob (NPC ID) took BLEED_IMMUNE_AFTER of your bleeds in a row without the
 --- bleed showing (learned, and kept across sessions): the profile skips bleeds on it.

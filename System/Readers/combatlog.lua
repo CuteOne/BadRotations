@@ -92,6 +92,7 @@ function combatLog:common(...)
             if spell == "EVADE" then br.functions.unit:noteEvade(destination, destName) end
         elseif param == "SPELL_MISSED" or param == "RANGE_MISSED" or param == "SPELL_PERIODIC_MISSED" then
             if spellType == "EVADE" then br.functions.unit:noteEvade(destination, destName) end
+            if param == "SPELL_MISSED" then br.functions.unit:noteBleedMiss(destination, spellName, spellType) end
         elseif param == "SWING_DAMAGE" or param == "SPELL_DAMAGE" or param == "RANGE_DAMAGE" or param == "SPELL_PERIODIC_DAMAGE" then
             br.functions.unit:noteEvadeEnded(destination, "your attack landed")
         end
