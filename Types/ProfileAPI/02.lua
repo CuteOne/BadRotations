@@ -161,6 +161,14 @@ function C59.combatTime() end
 ---@return number # Critical strike chance percentage
 function C59.critChance() end
 
+--- The crowd control on a unit, from BR's long-CC list: "cc" (out of the fight: polymorph, sap, trap...),
+--- "fear" (out of the fight but running loose), "root" (held in place), or false. "Don't break CCs"
+--- already keeps BR's own picks off such units; this is for a profile's own rules (holding area
+--- attacks near one, say).
+---@param thisUnit? string The unit to check, defaults to "target" if nil
+---@return string|boolean # "cc", "fear", "root" or false
+function C59.crowdControlled(thisUnit) end
+
 --- Get a dead player in your group, to resurrect
 --- ```lua
 --- local thisUnit = unit.deadGroupMember(30, "TANK", "HEALER")
@@ -1812,12 +1820,14 @@ function C65.timer(timerName, interval) end
 ---@field barkskin T
 ---@field bearForm T
 ---@field berserk T
+---@field blessingOfFreedom T
 ---@field catForm T
 ---@field clearcasting T
 ---@field dash T
 ---@field direBearForm T
 ---@field eclipse T
 ---@field enrage T
+---@field escapeArtist T
 ---@field frenziedRegeneration T
 ---@field giftOfTheWild T
 ---@field markOfTheWild T
@@ -1837,6 +1847,7 @@ function C65.timer(timerName, interval) end
 ---@class BR.Keys.Forever.Druid.Debuffs<T>
 ---@field demoralizingRoar T
 ---@field entanglingRoots T
+---@field exposeArmor T
 ---@field faerieFire T
 ---@field hibernate T
 ---@field insectSwarm T
@@ -2154,6 +2165,437 @@ function C65.timer(timerName, interval) end
 
 ---@class BR.Forever.Druid.use : BR.use.Base, BR.Keys.Forever.Druid.Items<BR.use.Item>
 ---@field able BR.Forever.Druid.use.able
+
+---@class BR.Keys.Forever.Warrior.Abilities<T>
+---@field angerManagement T
+---@field autoAttack T
+---@field autoShot T
+---@field battleShout T
+---@field battleStance T
+---@field berserkerRage T
+---@field berserkerStance T
+---@field berserking T
+---@field bloodFury T
+---@field bloodrage T
+---@field bloodthirst T
+---@field bloodthrill T
+---@field cannibalize T
+---@field challengingShout T
+---@field charge T
+---@field cleave T
+---@field concussionBlow T
+---@field deathWish T
+---@field deepWounds T
+---@field defensiveStance T
+---@field demoralizingShout T
+---@field disarm T
+---@field disenchant T
+---@field elunesLight T
+---@field enrage T
+---@field escapeArtist T
+---@field execute T
+---@field flurry T
+---@field focusedRage T
+---@field global T
+---@field goreDrinker T
+---@field hamstring T
+---@field heroicStrike T
+---@field improvedBerserkerRage T
+---@field improvedSlam T
+---@field improvedTacticalMastery T
+---@field intercept T
+---@field intimidatingShout T
+---@field lastStand T
+---@field mockingBlow T
+---@field mortalStrike T
+---@field overpower T
+---@field perception T
+---@field piercingHowl T
+---@field pummel T
+---@field racial T
+---@field readLeyLine T
+---@field recklessSwings T
+---@field recklessness T
+---@field rend T
+---@field retaliation T
+---@field revenge T
+---@field shadowmeld T
+---@field shatterCurse T
+---@field shieldBash T
+---@field shieldBlock T
+---@field shieldSlam T
+---@field shieldWall T
+---@field shootBow T
+---@field shootCrossbow T
+---@field shootGun T
+---@field skysight T
+---@field slam T
+---@field spearingStrike T
+---@field stoneform T
+---@field sunderArmor T
+---@field sweepingStrikes T
+---@field tacticalMastery T
+---@field taunt T
+---@field throw T
+---@field thunderClap T
+---@field vanguard T
+---@field vanguardCharge T
+---@field victoryRush T
+---@field walkOnAir T
+---@field warStomp T
+---@field whirlwind T
+---@field willOfTheForsaken T
+---@field willToSurvive T
+
+---@class BR.Keys.Forever.Warrior.Buffs<T>
+---@field battleShout T
+---@field battleStance T
+---@field berserkerRage T
+---@field berserkerStance T
+---@field blessingOfFreedom T
+---@field bloodrage T
+---@field deathWish T
+---@field defensiveStance T
+---@field defensiveState T
+---@field enrage T
+---@field escapeArtist T
+---@field flurry T
+---@field goreDrinker T
+---@field lastStand T
+---@field overpower T
+---@field racial T
+---@field recklessSwings T
+---@field recklessness T
+---@field retaliation T
+---@field shieldBlock T
+---@field shieldWall T
+---@field sweepingStrikes T
+---@field victorious T
+
+---@class BR.Keys.Forever.Warrior.Debuffs<T>
+---@field challengingShout T
+---@field chargeStun T
+---@field concussionBlow T
+---@field deepWounds T
+---@field demoralizingShout T
+---@field disarm T
+---@field exposeArmor T
+---@field hamstring T
+---@field improvedHamstring T
+---@field interceptStun T
+---@field intimidatingShout T
+---@field longDaze T
+---@field mockingBlow T
+---@field mortalStrike T
+---@field piercingHowl T
+---@field rend T
+---@field shieldBashSilence T
+---@field sunderArmor T
+---@field taunt T
+---@field thunderClap T
+
+---@class BR.Keys.Forever.Warrior.Glyphs<T>
+
+---@class BR.Keys.Forever.Warrior.Items<T>
+---@field abyssalHealingPotion T
+---@field ailuroPouncers T
+---@field algetharPuzzleBox T
+---@field aquipotentNautilus T
+---@field archavonsHeavyHand T
+---@field ascendedFlute T
+---@field ashesOfTheEmbersoul T
+---@field ashvanesRazorCoral T
+---@field azsharasFontOfPower T
+---@field battlePotionOfAgility T
+---@field battlePotionOfIntellect T
+---@field battlePotionOfStrength T
+---@field battleScarredAugmentRune T
+---@field beaconToTheBeyond T
+---@field benevolentGong T
+---@field bottledFlayedWingToxin T
+---@field burningSeeds T
+---@field buzzingRuneQualities T
+---@field bygoneBeeAlmanac T
+---@field chatoyantSignet T
+---@field chirpingRuneQualities T
+---@field coastalHealingPotion T
+---@field coldHeart T
+---@field consortsColdCore T
+---@field convergenceOfFates T
+---@field darkmoonDeckPutrescence T
+---@field deceiversGrandDesign T
+---@field defiledAugmentRune T
+---@field deviouslyDeviledEggs T
+---@field djaruunPillarOfTheElderFlame T
+---@field draughtOfSouls T
+---@field dreadfireVessel T
+---@field dreamwalkersHealingPotion T
+---@field dribblingInkpod T
+---@field drinkingHornCover T
+---@field elementalPotionOfPowerQualities T
+---@field elementalPotionOfUltimatePower T
+---@field elementalPotionOfUltimatePowerQualities T
+---@field empyrealOrdnance T
+---@field eternalAmuletOfTheRedeemed T
+---@field eternalEmberfuryTalisman T
+---@field eternalHorizonChoker T
+---@field eternalTalismanOfEvasion T
+---@field eternalWillOfTheMartyr T
+---@field eternalWovenIvyNecklace T
+---@field everchillBrambles T
+---@field fandralsSeedPouch T
+---@field felCrystalFragments T
+---@field feloiledInfernalMachine T
+---@field flameOfBattle T
+---@field flaskOfEndlessFathoms T
+---@field flaskOfSpringBlossoms T
+---@field flaskOfTenThousandScars T
+---@field flaskOfTheCountlessArmies T
+---@field flaskOfTheCurrents T
+---@field flaskOfTheSeventhDemon T
+---@field flaskOfTheUndertow T
+---@field flaskOfTheVastHorizon T
+---@field flaskOfTheWhisperedPact T
+---@field galecallersBeak T
+---@field galecallersBoon T
+---@field gladiatorsBadge T
+---@field gladiatorsBadgeAlacrity T
+---@field glyphOfAssimilation T
+---@field greaterFlaskOfEndlessFathoms T
+---@field greaterFlaskOfTheCurrents T
+---@field greaterFlaskOfTheUndertow T
+---@field greaterFlaskOfTheVastHorizon T
+---@field grongsPrimalRage T
+---@field healthstone T
+---@field heavenlyDrum T
+---@field heirloomNeck T
+---@field hiddenMastersForbiddenTouch T
+---@field hissingRuneQualities T
+---@field hornOfValor T
+---@field howlingRuneQualities T
+---@field hummingBlackDragonscale T
+---@field hyperthreadWristWraps T
+---@field icedPhialOfCorruptingRageQualities T
+---@field imperfectAscendancySerum T
+---@field inquisitorsMenacingEye T
+---@field inscrutableQuantumDevice T
+---@field instructorsDivineBell T
+---@field integratedPrimalFire T
+---@field irideusFragment T
+---@field jesHowler T
+---@field kazzalaxFujiedasFury T
+---@field kharnalexTheFirstLight T
+---@field koltirasNewfoundWill T
+---@field kyrianBell T
+---@field legionHealthstone T
+---@field lifeflameAmpoule T
+---@field lightforgedAugmentRune T
+---@field luffaWrappings T
+---@field lustrousGoldenPlumage T
+---@field macabreSheetMusic T
+---@field manaGem T
+---@field manariTrainingAmulet T
+---@field mirrorOfFracturedTomorrows T
+---@field mythicKeystone T
+---@field neuralSynapseEnhancer T
+---@field oraliusWhisperingCrystal T
+---@field perseveranceOfTheEbonMartyr T
+---@field phialOfGlacialFuryQualities T
+---@field phialOfSerenity T
+---@field phialOfTepidVersatilityQualities T
+---@field pocketSizedComputationDevice T
+---@field potionOfBurstingBlood T
+---@field potionOfEmpoweredProximity T
+---@field potionOfFocusedResolve T
+---@field potionOfProlongedPower T
+---@field potionOfSpectralAgility T
+---@field potionOfTheOldWar T
+---@field potionOfUnbridledFury T
+---@field potionOfWildMending T
+---@field rampingAmplitudeGigavoltEngine T
+---@field remoteGuidanceDevice T
+---@field repurposedFelFocuser T
+---@field ringOfCollapsingFutures T
+---@field rotcrustedVoodooDoll T
+---@field shadowCoreOil T
+---@field shiverVenomRelic T
+---@field shroudOfResolve T
+---@field soulIgnitor T
+---@field soulOfTheSlayer T
+---@field soulettingRuby T
+---@field specterOfBetrayal T
+---@field spectralFlaskOfPower T
+---@field sunbloodAmethyst T
+---@field superiorBattlePotionOfAgility T
+---@field superiorBattlePotionOfIntellect T
+---@field superiorBattlePotionOfStamina T
+---@field superiorBattlePotionOfStrength T
+---@field superiorSteelskinPotion T
+---@field theEmperorsCapacitor T
+---@field theWildshapersClutch T
+---@field thousandboneTongueslicer T
+---@field tidesagesWarscroll T
+---@field tidestormCodex T
+---@field touchOfTheVoid T
+---@field treacherousTransmitter T
+---@field tuftOfSmolderingPlumage T
+---@field twistedHeart T
+---@field umbralMoonglaives T
+---@field unearthlyChime T
+---@field verdantGladiatorsBadgeOfFerocity T
+---@field vialOfCeaselessToxins T
+---@field vialOfSpectral T
+---@field vialOfStorms T
+---@field vigorTrinket T
+---@field virmensBite T
+---@field visionOfDemise T
+---@field wakenersFrond T
+---@field weightOfTheEarth T
+---@field witherbarksBranch T
+---@field wrapsOfElectrostaticPotential T
+---@field wrathstone T
+
+---@class BR.Keys.Forever.Warrior.Totems<T>
+
+---@class BR.Forever.Warrior.talent.rank
+
+
+---@class BR.Forever.Warrior.buff : BR.Keys.Forever.Warrior.Buffs<BR.buff.Spell>
+
+
+
+
+---@class BR.Forever.Warrior.cast.able : BR.cast.able.Base, BR.Keys.Forever.Warrior.Abilities<BR.cast.able.Spell>
+
+
+---@class BR.Forever.Warrior.cast.active : BR.Keys.Forever.Warrior.Abilities<BR.cast.active.Spell>
+
+
+---@class BR.Forever.Warrior.cast.auto : BR.Keys.Forever.Warrior.Abilities<BR.cast.auto.Spell>
+
+
+---@class BR.Forever.Warrior.cast.cancel : BR.Keys.Forever.Warrior.Abilities<BR.cast.cancel.Spell>
+
+
+---@class BR.Forever.Warrior.cast.cost : BR.Keys.Forever.Warrior.Abilities<BR.cast.cost.Spell>
+
+
+---@class BR.Forever.Warrior.cast.current : BR.cast.current.Base, BR.Keys.Forever.Warrior.Abilities<BR.cast.current.Spell>
+
+
+---@class BR.Forever.Warrior.cast.dispel : BR.Keys.Forever.Warrior.Abilities<BR.cast.dispel.Spell>
+
+
+---@class BR.Forever.Warrior.cast.empowered : BR.Keys.Forever.Warrior.Abilities<BR.cast.empowered.Spell>
+
+
+---@class BR.Forever.Warrior.cast.inFlight : BR.Keys.Forever.Warrior.Abilities<BR.cast.inFlight.Spell>
+
+
+---@class BR.Forever.Warrior.cast.inFlightRemain : BR.Keys.Forever.Warrior.Abilities<BR.cast.inFlightRemain.Spell>
+
+
+
+
+---@class BR.Forever.Warrior.cast.last.time : BR.Keys.Forever.Warrior.Abilities<BR.cast.last.time.Spell>
+
+---@class BR.Forever.Warrior.cast.last : BR.Keys.Forever.Warrior.Abilities<BR.cast.last.Spell>
+---@field time BR.Forever.Warrior.cast.last.time
+
+
+---@class BR.Forever.Warrior.cast.maxRank : BR.Keys.Forever.Warrior.Abilities<BR.cast.maxRank.Spell>
+
+
+---@class BR.Forever.Warrior.cast.noControl : BR.Keys.Forever.Warrior.Abilities<BR.cast.noControl.Spell>
+
+
+---@class BR.Forever.Warrior.cast.opener : BR.cast.opener.Base, BR.Keys.Forever.Warrior.Abilities<BR.cast.opener.Spell>
+
+
+---@class BR.Forever.Warrior.cast.pool : BR.Keys.Forever.Warrior.Abilities<BR.cast.pool.Spell>
+
+
+---@class BR.Forever.Warrior.cast.range : BR.Keys.Forever.Warrior.Abilities<BR.cast.range.Spell>
+
+
+---@class BR.Forever.Warrior.cast.regen : BR.Keys.Forever.Warrior.Abilities<BR.cast.regen.Spell>
+
+
+---@class BR.Forever.Warrior.cast.safe : BR.Keys.Forever.Warrior.Abilities<BR.cast.safe.Spell>
+
+
+---@class BR.Forever.Warrior.cast.time : BR.Keys.Forever.Warrior.Abilities<BR.cast.time.Spell>
+
+
+---@class BR.Forever.Warrior.cast.timeSinceLast : BR.Keys.Forever.Warrior.Abilities<BR.cast.timeSinceLast.Spell>
+
+---@class BR.Forever.Warrior.cast : BR.cast.Base, BR.Keys.Forever.Warrior.Abilities<BR.cast.Spell>
+---@field able BR.Forever.Warrior.cast.able
+---@field active BR.Forever.Warrior.cast.active
+---@field auto BR.Forever.Warrior.cast.auto
+---@field cancel BR.Forever.Warrior.cast.cancel
+---@field cost BR.Forever.Warrior.cast.cost
+---@field current BR.Forever.Warrior.cast.current
+---@field dispel BR.Forever.Warrior.cast.dispel
+---@field empowered BR.Forever.Warrior.cast.empowered
+---@field inFlight BR.Forever.Warrior.cast.inFlight
+---@field inFlightRemain BR.Forever.Warrior.cast.inFlightRemain
+---@field last BR.Forever.Warrior.cast.last
+---@field maxRank BR.Forever.Warrior.cast.maxRank
+---@field noControl BR.Forever.Warrior.cast.noControl
+---@field opener BR.Forever.Warrior.cast.opener
+---@field pool BR.Forever.Warrior.cast.pool
+---@field range BR.Forever.Warrior.cast.range
+---@field regen BR.Forever.Warrior.cast.regen
+---@field safe BR.Forever.Warrior.cast.safe
+---@field time BR.Forever.Warrior.cast.time
+---@field timeSinceLast BR.Forever.Warrior.cast.timeSinceLast
+
+
+---@class BR.Forever.Warrior.cd : BR.cd.Base, BR.Keys.Forever.Warrior.Abilities<BR.cd.Spell>, BR.Keys.Forever.Warrior.Items<BR.cd.Item>
+
+
+---@class BR.Forever.Warrior.charges : BR.Keys.Forever.Warrior.Abilities<BR.charges.Spell>, BR.Keys.Forever.Warrior.Items<BR.charges.Item>
+
+
+---@class BR.Forever.Warrior.debuff : BR.Keys.Forever.Warrior.Debuffs<BR.debuff.Spell>
+
+
+---@class BR.Forever.Warrior.equiped : BR.equiped.Base, BR.Keys.Forever.Warrior.Items<BR.equiped.Item>
+
+
+---@class BR.Forever.Warrior.glyph : BR.glyph.Base, BR.Keys.Forever.Warrior.Glyphs<BR.glyph.K>
+
+
+---@class BR.Forever.Warrior.has : BR.has.Base, BR.Keys.Forever.Warrior.Items<BR.has.Item>
+
+
+---@class BR.Forever.Warrior.heroTree
+
+
+---@class BR.Forever.Warrior.imbues
+
+
+---@class BR.Forever.Warrior.spell : BR.Keys.Forever.Warrior.Abilities<BR.spell.K>
+
+
+---@class BR.Forever.Warrior.talent
+---@field rank BR.Forever.Warrior.talent.rank The rank of each talent (0 when not taken)
+
+
+
+
+---@class BR.Forever.Warrior.totem.Element : BR.totem.Element.Base, BR.Keys.Forever.Warrior.Totems<BR.totem.Element.TotemName>
+
+---@class BR.Forever.Warrior.totem : BR.totem.Base, BR.Keys.Elements<BR.Forever.Warrior.totem.Element>
+
+
+
+
+---@class BR.Forever.Warrior.use.able : BR.use.able.Base, BR.Keys.Forever.Warrior.Items<BR.use.able.Item>
+
+---@class BR.Forever.Warrior.use : BR.use.Base, BR.Keys.Forever.Warrior.Items<BR.use.Item>
+---@field able BR.Forever.Warrior.use.able
 
 ---@class BR.Keys.MOP.DeathKnight.Frost.Abilities<T>
 ---@field antiMagicShell T
@@ -11587,472 +12029,3 @@ function C65.timer(timerName, interval) end
 
 ---@class BR.Retail.DemonHunter.Vengeance.use : BR.use.Base, BR.Keys.Retail.DemonHunter.Vengeance.Items<BR.use.Item>
 ---@field able BR.Retail.DemonHunter.Vengeance.use.able
-
----@class BR.Keys.Retail.Druid.Feral.Abilities<T>
----@field aessinasRenewal T
----@field ancestralCall T
----@field apexPredatorsCraving T
----@field arcanePulse T
----@field ashamanesGuidance T
----@field astralInfluence T
----@field autoAttack T
----@field autoShot T
----@field bagOfTricks T
----@field barkskin T
----@field bearForm T
----@field berserk T
----@field berserkHeartOfTheLion T
----@field bloodSplattered T
----@field bloodtalons T
----@field carnivorousInstinct T
----@field catForm T
----@field charmWoodlandCreature T
----@field chomp T
----@field circleOfLifeAndDeath T
----@field circleOfTheHeavens T
----@field circleOfTheWild T
----@field coiledToSpring T
----@field convokeTheSpirits T
----@field cyclone T
----@field cyclotronicBlast T
----@field dash T
----@field disenchant T
----@field doubleclawedRake T
----@field dreadfulBleeding T
----@field dreamwalk T
----@field entanglingRoots T
----@field felineSwiftness T
----@field feralFrenzy T
----@field ferociousBite T
----@field fireblood T
----@field flap T
----@field flightForm T
----@field fluidForm T
----@field focusedAzeriteBeam T
----@field focusedAzeriteBeamChannel T
----@field focusedFrenzy T
----@field forestwalk T
----@field franticFrenzy T
----@field franticMomentum T
----@field frenziedRegeneration T
----@field galeWinds T
----@field giftOfTheNaaru T
----@field giftOfTheWild T
----@field global T
----@field grievousWounds T
----@field growl T
----@field heartOfAzeroth T
----@field heartOfTheWild T
----@field hibernate T
----@field hungerForBattle T
----@field improvedBarkskin T
----@field improvedStampedingRoar T
----@field incapacitatingRoar T
----@field incarnationAvatarOfAshamane T
----@field incessantTempest T
----@field infectedWounds T
----@field innervate T
----@field instinctsOfTheClaw T
----@field ironfur T
----@field killerInstinct T
----@field laceratingClaws T
----@field latentArcana T
----@field lightsJudgment T
----@field lingeringHealing T
----@field loreOfTheGrove T
----@field lunarInspiration T
----@field lycarasInspiration T
----@field lycarasTeachings T
----@field maim T
----@field mangle T
----@field markOfTheWild T
----@field massEntanglement T
----@field mattedFur T
----@field mercilessClaws T
----@field mightyBash T
----@field milling T
----@field momentOfClarity T
----@field moonfire T
----@field moonfireCat T
----@field moonkinForm T
----@field mountForm T
----@field naturalRecovery T
----@field nurturingInstinct T
----@field oakskin T
----@field omenOfClarity T
----@field panthersGuile T
----@field perfectlyhonedInstincts T
----@field pouncingStrikes T
----@field predator T
----@field primalFury T
----@field primalWrath T
----@field prospecting T
----@field prowl T
----@field quakingPalm T
----@field racial T
----@field ragingFury T
----@field rake T
----@field rampantFerocity T
----@field rebirth T
----@field regrowth T
----@field rejuvenation T
----@field removeCorruption T
----@field renewal T
----@field revive T
----@field rip T
----@field ripAndTear T
----@field saberJaws T
----@field sabertooth T
----@field savageFury T
----@field shadowmeld T
----@field shred T
----@field skullBash T
----@field soothe T
----@field soulOfTheForest T
----@field stampedingRoar T
----@field starfire T
----@field starlightConduit T
----@field starsurge T
----@field suddenAmbush T
----@field sunfire T
----@field survivalInstincts T
----@field swiftmend T
----@field swipe T
----@field swipeBear T
----@field swipeCat T
----@field symbioticRelationship T
----@field tasteForBlood T
----@field thickHide T
----@field thrashBear T
----@field thrashCat T
----@field tigerDash T
----@field tigersFury T
----@field tigersTenacity T
----@field tirelessEnergy T
----@field trackBeasts T
----@field trackHumanoids T
----@field travelForm T
----@field typhoon T
----@field unseenPredator T
----@field ursineVigor T
----@field ursocsSpirit T
----@field ursolsVortex T
----@field veinripper T
----@field verdantHeart T
----@field wellhonedInstincts T
----@field wildCharge T
----@field wildGrowth T
----@field wildSlashes T
----@field wrath T
-
----@class BR.Keys.Retail.Druid.Feral.Buffs<T>
----@field adaptiveSwarm T
----@field ancientHysteria T
----@field apexPredatorsCraving T
----@field barkskin T
----@field battlePotionOfAgility T
----@field battlePotionOfIntellect T
----@field battlePotionOfStrength T
----@field battleScarredAugmentation T
----@field bearForm T
----@field berserk T
----@field blessingOfFreedom T
----@field blessingOfProtection T
----@field blessingOfSacrifice T
----@field bloodLust T
----@field bloodtalons T
----@field burningEssence T
----@field catForm T
----@field chompEnabler T
----@field clearcasting T
----@field concordanceOfTheLegionfall T
----@field convokeTheSpirits T
----@field cracklingTourmaline T
----@field dash T
----@field defiledAugmentation T
----@field divineSteed T
----@field domineeringArrogance T
----@field elementalPotionOfPower T
----@field elementalPotionOfUltimatePower T
----@field felFocus T
----@field fieryRedMaimers T
----@field flaskOfEndlessFathoms T
----@field flaskOfTenThousandScars T
----@field flaskOfTheCountlessArmies T
----@field flaskOfTheCurrents T
----@field flaskOfTheSeventhDemon T
----@field flaskOfTheUndertow T
----@field flaskOfTheVastHorizon T
----@field flaskOfTheWhisperedPact T
----@field flayedWingToxin T
----@field flightForm T
----@field forTheAlliance T
----@field forTheHorde T
----@field frenziedRegeneration T
----@field fruitfulMachinatins T
----@field greaterFlaskOfEndlessFathoms T
----@field greaterFlaskOfTheCurrents T
----@field greaterFlaskOfTheUndertow T
----@field greaterFlaskOfTheVastHorizon T
----@field guidingHand T
----@field heartOfTheWild T
----@field heroism T
----@field icedPhialOfCorruptingRage T
----@field incarnationAvatarOfAshamane T
----@field ineffableTruth T
----@field ironfur T
----@field latentArcana T
----@field markOfTheWild T
----@field mistcallerOcarina T
----@field moonkinForm T
----@field nagrandClefthoof T
----@field nagrandGoat T
----@field nagrandRidingClefthoof T
----@field nagrandTalbuk T
----@field netherwinds T
----@field norgannonsForesight T
----@field overchargeMana T
----@field phialOfGlacialFury T
----@field phialOfTepidVersatility T
----@field potionOfBurstingBlood T
----@field potionOfFocusedResolve T
----@field potionOfReplenishment T
----@field potionOfUnbridledFury T
----@field predatorySwiftness T
----@field prolongedPower T
----@field prowl T
----@field queensDecreeUnstoppable T
----@field racial T
----@field ravage T
----@field razorCoral T
----@field regrowth T
----@field rejuvenation T
----@field saphireofBrilliance T
----@field sephuz1 T
----@field sephuz2 T
----@field sephuzCooldown T
----@field shadowmeld T
----@field shroudOfConcealment T
----@field soulIgnition T
----@field soulshape T
----@field spectralFlaskOfPower T
----@field stagForm T
----@field stampedingRoar T
----@field stampedingRoarCat T
----@field suddenAmbush T
----@field superiorBattlePotionOfAgility T
----@field survivalInstincts T
----@field symbolOfHope T
----@field tigerDash T
----@field tigersFury T
----@field timeWarp T
----@field travelForm T
----@field vigorEngaged T
----@field whispersOfInsanity T
----@field wildGrowth T
-
----@class BR.Keys.Retail.Druid.Feral.Debuffs<T>
----@field adaptiveSwarm T
----@field adaptiveSwarmDamage T
----@field arcaneBurst T
----@field bloodOfTheEnemy T
----@field bloodseekerVines T
----@field bwonsamdiWrath T
----@field cascadingTerror T
----@field concentratedFlame T
----@field conductiveInk T
----@field creepingMadness T
----@field cyclone T
----@field dampening T
----@field defiledGround T
----@field entanglingRoots T
----@field eyeOfCorruption T
----@field eyeOfLeotheras T
----@field fixate T
----@field grandDelusions T
----@field graspingTendrils T
----@field growl T
----@field hibernate T
----@field lycarasBargin T
----@field massEntanglement T
----@field mightyBash T
----@field moonfire T
----@field moonfireCat T
----@field necroticWound T
----@field promiseOfPower T
----@field quaking T
----@field rake T
----@field razorCoral T
----@field reaping T
----@field repeatPerformance T
----@field rip T
----@field shiverVenom T
----@field temptation T
----@field thirstForBlood T
----@field thrashBear T
----@field thrashCat T
----@field timeToFeed T
----@field vileCorruption T
-
----@class BR.Keys.Retail.Druid.Feral.Glyphs<T>
-
----@class BR.Keys.Retail.Druid.Feral.Items<T>
----@field abyssalHealingPotion T
----@field ailuroPouncers T
----@field algetharPuzzleBox T
----@field aquipotentNautilus T
----@field archavonsHeavyHand T
----@field ascendedFlute T
----@field ashesOfTheEmbersoul T
----@field ashvanesRazorCoral T
----@field azsharasFontOfPower T
----@field battlePotionOfAgility T
----@field battlePotionOfIntellect T
----@field battlePotionOfStrength T
----@field battleScarredAugmentRune T
----@field beaconToTheBeyond T
----@field benevolentGong T
----@field bottledFlayedWingToxin T
----@field burningSeeds T
----@field buzzingRuneQualities T
----@field bygoneBeeAlmanac T
----@field chatoyantSignet T
----@field chirpingRuneQualities T
----@field coastalHealingPotion T
----@field coldHeart T
----@field consortsColdCore T
----@field convergenceOfFates T
----@field darkmoonDeckPutrescence T
----@field deceiversGrandDesign T
----@field defiledAugmentRune T
----@field deviouslyDeviledEggs T
----@field djaruunPillarOfTheElderFlame T
----@field draughtOfSouls T
----@field dreadfireVessel T
----@field dreamwalkersHealingPotion T
----@field dribblingInkpod T
----@field drinkingHornCover T
----@field elementalPotionOfPowerQualities T
----@field elementalPotionOfUltimatePower T
----@field elementalPotionOfUltimatePowerQualities T
----@field empyrealOrdnance T
----@field eternalAmuletOfTheRedeemed T
----@field eternalEmberfuryTalisman T
----@field eternalHorizonChoker T
----@field eternalTalismanOfEvasion T
----@field eternalWillOfTheMartyr T
----@field eternalWovenIvyNecklace T
----@field everchillBrambles T
----@field fandralsSeedPouch T
----@field felCrystalFragments T
----@field feloiledInfernalMachine T
----@field flameOfBattle T
----@field flaskOfEndlessFathoms T
----@field flaskOfSpringBlossoms T
----@field flaskOfTenThousandScars T
----@field flaskOfTheCountlessArmies T
----@field flaskOfTheCurrents T
----@field flaskOfTheSeventhDemon T
----@field flaskOfTheUndertow T
----@field flaskOfTheVastHorizon T
----@field flaskOfTheWhisperedPact T
----@field galecallersBeak T
----@field galecallersBoon T
----@field gladiatorsBadge T
----@field gladiatorsBadgeAlacrity T
----@field glyphOfAssimilation T
----@field greaterFlaskOfEndlessFathoms T
----@field greaterFlaskOfTheCurrents T
----@field greaterFlaskOfTheUndertow T
----@field greaterFlaskOfTheVastHorizon T
----@field grongsPrimalRage T
----@field healthstone T
----@field heavenlyDrum T
----@field heirloomNeck T
----@field hiddenMastersForbiddenTouch T
----@field hissingRuneQualities T
----@field hornOfValor T
----@field howlingRuneQualities T
----@field hummingBlackDragonscale T
----@field hyperthreadWristWraps T
----@field icedPhialOfCorruptingRageQualities T
----@field imperfectAscendancySerum T
----@field inquisitorsMenacingEye T
----@field inscrutableQuantumDevice T
----@field instructorsDivineBell T
----@field integratedPrimalFire T
----@field irideusFragment T
----@field jesHowler T
----@field kazzalaxFujiedasFury T
----@field kharnalexTheFirstLight T
----@field koltirasNewfoundWill T
----@field kyrianBell T
----@field legionHealthstone T
----@field lifeflameAmpoule T
----@field lightforgedAugmentRune T
----@field luffaWrappings T
----@field lustrousGoldenPlumage T
----@field macabreSheetMusic T
----@field manaGem T
----@field manariTrainingAmulet T
----@field mirrorOfFracturedTomorrows T
----@field mythicKeystone T
----@field neuralSynapseEnhancer T
----@field oraliusWhisperingCrystal T
----@field perseveranceOfTheEbonMartyr T
----@field phialOfGlacialFuryQualities T
----@field phialOfSerenity T
----@field phialOfTepidVersatilityQualities T
----@field pocketSizedComputationDevice T
----@field potionOfBurstingBlood T
----@field potionOfEmpoweredProximity T
----@field potionOfFocusedResolve T
----@field potionOfProlongedPower T
----@field potionOfSpectralAgility T
----@field potionOfTheOldWar T
----@field potionOfUnbridledFury T
----@field potionOfWildMending T
----@field rampingAmplitudeGigavoltEngine T
----@field remoteGuidanceDevice T
----@field repurposedFelFocuser T
----@field ringOfCollapsingFutures T
----@field rotcrustedVoodooDoll T
----@field shadowCoreOil T
----@field shiverVenomRelic T
----@field shroudOfResolve T
----@field soulIgnitor T
----@field soulOfTheSlayer T
----@field soulettingRuby T
----@field specterOfBetrayal T
----@field spectralFlaskOfPower T
----@field sunbloodAmethyst T
----@field superiorBattlePotionOfAgility T
----@field superiorBattlePotionOfIntellect T
----@field superiorBattlePotionOfStamina T
----@field superiorBattlePotionOfStrength T
----@field superiorSteelskinPotion T
----@field theEmperorsCapacitor T
----@field theWildshapersClutch T
----@field thousandboneTongueslicer T
----@field tidesagesWarscroll T
----@field tidestormCodex T
----@field touchOfTheVoid T
----@field treacherousTransmitter T
----@field tuftOfSmolderingPlumage T
----@field twistedHeart T
----@field umbralMoonglaives T
----@field unearthlyChime T
----@field verdantGladiatorsBadgeOfFerocity T
----@field vialOfCeaselessToxins T
----@field vialOfSpectral T
----@field vialOfStorms T
----@field vigorTrinket T
----@field virmensBite T
----@field visionOfDemise T
----@field wakenersFrond T
----@field weightOfTheEarth T
----@field witherbarksBranch T
----@field wrapsOfElectrostaticPotential T
----@field wrathstone T
-
----@class BR.Keys.Retail.Druid.Feral.Totems<T>

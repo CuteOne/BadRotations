@@ -2804,6 +2804,7 @@
 ---@field envelopingMist T
 ---@field envenom T
 ---@field eradicatingBlow T
+---@field escapeArtist T
 ---@field essenceBurst T
 ---@field essenceFont T
 ---@field evasion T
@@ -3396,6 +3397,7 @@
 ---@field essenceBreak T
 ---@field executionSentence T
 ---@field executionersPrecision T
+---@field exposeArmor T
 ---@field exposedWound T
 ---@field expurgation T
 ---@field eyeOfCorruption T
