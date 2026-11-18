@@ -57,8 +57,12 @@ local castIntentLocks = {} -- Tracks cast intent to prevent multiple cast.able()
 --            the refusal (at most 30 sec; 2 sec when the power can't be read). Kept apart (powerRefusals below), by
 --            power not time. The game knows the cost when BR's read of it is wrong (2026-11-15 17:26, Forever: Cat
 --            Form sent 132 times in 50 s on 21-64 mana, 129 refused "Not enough mana").
+--   immune - the combat log said "IMMUNE" to a spell of yours (cast:noteImmune, from Readers/combatlog; not an
+--            error message): this spell on that kind of mob (its NPC ID), for 5 min in case the immunity was a
+--            passing one; on a unit without an NPC ID (a player) that unit only, 10 sec. (2026-11-18: Faerie Fire
+--            sent at every Elemental Slave, each one immune.)
 -- ─────────────────────────────────────────────────────────────────────────────
-local REJECT_DURATION = { aura = 30, los = 1.0, facing = 0.5, behind = 3.0, range = 0.5, cancelled = 3.0, moving = 10, lowlevel = 600 }
+local REJECT_DURATION = { immune = 300, aura = 30, los = 1.0, facing = 0.5, behind = 3.0, range = 0.5, cancelled = 3.0, moving = 10, lowlevel = 600 }
 local UNIT_WIDE_REJECT = { los = true, facing = true, behind = true }
 -- Only attribute an error to BR's last cast if that cast was this recent; older
 -- errors most likely came from the player's own button presses.
@@ -73,7 +77,25 @@ local function rejectionKey(kind, spellID, guid)
 	if UNIT_WIDE_REJECT[kind] then return kind .. ":" .. guid end
 	local name = spellID and br.functions.spell:getName(spellID)
 	if not name then return nil end
+	if kind == "immune" then guid = E.immuneSubject(guid) end
 	return kind .. ":" .. name .. ":" .. guid
+end
+
+-- Who an immune refusal is about: the unit's kind ("npc<ID>") when it has an NPC ID, else the unit itself
+function E.immuneSubject(guid)
+	local obj = br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid)
+	local npcID = obj and br.functions.unit:GetObjectID(obj)
+	return (npcID and npcID ~= 0) and ("npc" .. npcID) or guid
+end
+
+--- The combat log said the unit with this GUID is immune to your spellID (Readers/combatlog).
+function cast:noteImmune(spellID, guid)
+	local misc = br.functions.misc
+	if spellID == nil or guid == nil or not (misc:canUseValue(spellID) and misc:canUseValue(guid)) then return end
+	local byKind = E.immuneSubject(guid) ~= guid
+	local fresh = not cast:isRejected("immune", spellID, br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid))
+	cast:setRejected("immune", spellID, guid, not byKind and 10 or nil)
+	if fresh and br.debug.cast and br.debug.cast.noteImmune then br.debug.cast:noteImmune(spellID, guid, byKind) end
 end
 
 -- Record that the game refused spellID on the unit with this GUID (for duration seconds, or the

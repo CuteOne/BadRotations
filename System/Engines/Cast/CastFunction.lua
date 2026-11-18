@@ -268,6 +268,12 @@ local function runCastFunction(self, thisUnit, castType, minUnits, effectRng, sp
 		return false
 	end
 
+	-- The combat log said this kind of mob is immune to this spell (cast:noteImmune)
+	if castType ~= "pet" and br.engines.cast:isRejected("immune", spellID, thisUnit) then
+		E.recordRefusal(spellID, "IMMUNE", "the combat log said it is immune to this spell")
+		return false
+	end
+
 	-- The game refused this spell while the player moved: not sent again until they stop
 	if br.engines.cast:isRejected("moving", spellID, "player") then
 		E.recordRefusal(spellID, "MOVING", "the game refused it while you move; waits until you stop")

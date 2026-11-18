@@ -1218,6 +1218,13 @@ function br.debug.cast:noteOutOfRange(spellID, guid)
         rangeState(unit)))
 end
 
+-- The combat log said a unit is immune to a spell of yours (cast:noteImmune): the spell is left alone on it
+function br.debug.cast:noteImmune(spellID, guid, byKind)
+    local unit = guid and br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(guid)
+    castWrite(("IMMUNE %s → %s: %s"):format(printable(br.functions.spell:getName(spellID)), unit and unitName(unit) or "?",
+        byKind and "not sent at that kind of mob for 5 min" or "not sent at that unit for 10 sec"))
+end
+
 -- The game refused a BR cast with "Target is too low level" (2026-11-14: Mark of the Wild on a low-level Warlock), at
 -- the rank sent (a lower one, once BR works them out):
 -- the unit's level and the level the rank is learned at, to learn the gap the game allows (Classic servers: the
