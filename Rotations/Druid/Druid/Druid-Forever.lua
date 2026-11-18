@@ -833,21 +833,16 @@ end -- End Action List - Bear Opener
 
 -- Action List - Bear Form
 actionList.BearForm = function()
-    -- Enrage: Rage when starved (costs armor, so not at low health)
-    if cast.able.enrage() and not buff.enrage.exists() and rage < 10 and unit.hp() > 60 then
+    -- Enrage: Rage when starved, below Lacerate's cost once it's known (the sim's); costs armor, so not at low health
+    if cast.able.enrage() and not buff.enrage.exists() and unit.hp() > 60
+        and rage < (spell.lacerate.known() and cast.cost.lacerate() or 10)
+    then
         if cast.enrage() then
             ui.debug("Casting Enrage")
             return true
         end
     end
     local lacerateStacks = debuff.lacerate.stack(dyn5)
-    -- Lacerate at 5 stacks about to fall off (it starts again at 1): first, as wowsims/forever's Bear rotation
-    if cast.able.lacerate(dyn5) and lacerateStacks >= 5 and debuff.lacerate.remain(dyn5) <= 3 then
-        if cast.lacerate(dyn5) then
-            ui.debug("Casting Lacerate [Keep Stack]")
-            return true
-        end
-    end
     -- Primal Bite (talent): high threat on a 6 sec cooldown; Berserk makes it hit 3 targets with no cooldown
     if cast.able.primalBite(dyn5) then
         if cast.primalBite(dyn5) then
@@ -1034,17 +1029,17 @@ end
 
 -- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
 -- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
---   bite4, bite5      Energy for a mid-fight Predatory Discipline Bite on 4 / 5 combo points { normal, Clearcasting }
+--   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
+--                     60 and with Clearcasting 45, on every build.
 --   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
 --   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
---   shiftingCeiling   Shifting Power at or below this Energy
 --   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
 local CAT_TUNING = {
-    zeroClaw  = { bite4 = { 90, 90 },  bite5 = { 70, 35 }, ripLeft = 4, shortRipLeft = 2, builderCP = 4, shiftingCeiling = 53, fifthCP = true },
-    zeroShred = { bite4 = { 100, 55 }, bite5 = { 60, 40 }, ripLeft = 4, builderCP = 4, shiftingCeiling = 53, fifthCP = true },
-    oneBF     = { bite4 = { 75, 45 },  bite5 = { 70, 40 }, ripLeft = 3, builderCP = true, shiftingCeiling = 55 },
-    twoClaw   = { bite4 = { 65, 45 },  bite5 = { 60, 40 }, ripLeft = 3, builderCP = 3, shiftingCeiling = 50, fifthCP = "shiftingPower" },
-    twoShred  = { bite4 = { 75, 45 },  bite5 = { 70, 40 }, ripLeft = 3, builderCP = 3, shiftingCeiling = 50, fifthCP = "shiftingPower" },
+    zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
+    zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
+    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
+    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
 }
 -- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
 --   ripCP             Rip on these combo points (no 5th)
@@ -1144,9 +1139,9 @@ actionList.CatForm = function()
     local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
     local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
     local tune = CAT_TUNING[build]
-    -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling for your Blood Frenzy rank,
-    -- keeping a heal's and the shift back's mana
-    if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= tune.shiftingCeiling and not buff.clearcasting.exists()
+    -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
+    -- the shift back's mana
+    if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= 53 and not buff.clearcasting.exists()
         and power.mana.affordable(cast.cost.shiftingPower(), healCost() + cast.cost.catForm())
     then
         if cast.shiftingPower() then
@@ -1194,7 +1189,8 @@ actionList.CatForm = function()
     local poolForBite = false
     local biteNeed, biteRip
     if not cl then
-        biteNeed = (comboPoints >= 5 and tune.bite5 or tune.bite4)[buff.clearcasting.exists() and 2 or 1]
+        local normal = comboPoints >= 5 and 60 or tune.bite4
+        biteNeed = normal and (buff.clearcasting.exists() and 45 or normal)
         biteRip = (tune.shortRipLeft and unit.combatTime() + ttd <= 60) and tune.shortRipLeft or tune.ripLeft
     elseif cl.bite then
         biteNeed, biteRip = buff.clearcasting.exists() and cl.bite[2] or cl.bite[1], cl.bite[3]
@@ -1211,8 +1207,8 @@ actionList.CatForm = function()
         end
         poolForBite = true
     end
-    -- Clearcasting: the free hit goes on Shred, ahead of the bleeds (the sim's order)
-    if freeDPS and not poolForBite and behind and cast.able.shred(thisUnit) then
+    -- Clearcasting: the free hit goes on Shred, ahead of the bleeds and even while pooling for a Bite (the sim's order)
+    if freeDPS and behind and cast.able.shred(thisUnit) then
         if cast.shred(thisUnit) then
             ui.debug("Casting Shred [Clearcasting]")
             return true
