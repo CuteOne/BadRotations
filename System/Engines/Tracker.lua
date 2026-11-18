@@ -84,6 +84,7 @@ local function tryInteract(e, now)
     -- Human-like delay: 0.5 to 1.0 seconds between interactions
     if now < lastInteractTime + nextInteractDelay then return end
     br.game.ObjectInteract(e.obj)
+    if br.debug.cast then br.debug.cast:noteInteract("tracker") end
     interactLine(e, ("interacted at %.1f yd"):format(e.dist))
     pending = { e = e, at = now }
     lastInteractTime = now

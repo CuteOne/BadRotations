@@ -274,6 +274,7 @@ if not lootEngine.metaTable then
 		self.isLooting = true
 		self.lootStartTime = now
 		interactFunc(lootUnit)
+		if br.debug.cast then br.debug.cast:noteInteract("loot") end
 		-- Manual looting (when the game's auto-loot cvar is off) is handled by LOOT_OPENED.
 	end
 

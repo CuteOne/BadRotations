@@ -1058,7 +1058,7 @@ end)
 -- BR's previous send. Called by the cast dispatcher (noteSend) just before each send.
 ----------------------------------------------------------------------------------------------------
 br.debug.cast = br.debug.cast or {}
-local castWrite = br.log:file("Cast.log", 150)
+local castWrite = br.log:file("Cast.log", 300) -- 114 lines in 4 hours of play (2026-11-18)
 local lastSend, previousSend -- { name, at, behind, remain, window, gcd, pushbacks }
 local pushbacks = 0          -- UNIT_SPELLCAST_DELAYED on the player's current cast
 
@@ -1087,14 +1087,16 @@ local function rangeState(unit)
     local rangeFns = br.functions.range
     local mySpeed, itsSpeed = plainNumber(br.game.GetUnitSpeed("player") or 0), plainNumber(br.game.GetUnitSpeed(unit) or 0)
     local myReach, itsReach = rangeFns:getCombatReach("player"), rangeFns:getCombatReach(unit)
-    return ("edge %.2fyd (melee edge limit %.2f, reaches %.2f + %.2f), BR distance %.2fyd, you moving %.1f yd/s%s, it moving %.1f yd/s%s, latency %d ms"):format(
+    local _, _, height = rangeFns:getCenterDistance("player", unit)
+    return ("edge %.2fyd (melee edge limit %.2f, reaches %.2f + %.2f), BR distance %.2fyd, you moving %.1f yd/s%s, it moving %.1f yd/s%s, latency %d ms, height %s"):format(
         plainNumber(rangeFns:getEdgeDistance("player", unit) or -1),
         plainNumber(rangeFns:getMeleeReach("player", unit) - myReach - itsReach), plainNumber(myReach), plainNumber(itsReach),
         plainNumber(rangeFns:getDistance(unit) or -1),
         mySpeed, heading("player", unit, mySpeed), itsSpeed, heading(unit, "player", itsSpeed),
-        math.floor(br.functions.misc:getHomeLatency() * 1000 + 0.5))
+        math.floor(br.functions.misc:getHomeLatency() * 1000 + 0.5), height and ("%+.1f"):format(plainNumber(height)) or "?")
 end
 local sentRange -- { guid, at, state }: the last send at a unit other than the player
+local rangeRefused -- { spellID, guid, at, retry = its next send's sentRange }: the last "Out of range" refusal
 local noteBehindSend -- below, with the behind refusal lines
 
 function br.debug.cast:noteSend(spellID, thisUnit)
@@ -1102,12 +1104,15 @@ function br.debug.cast:noteSend(spellID, thisUnit)
     if thisUnit ~= nil and thisUnit ~= "player" and br.game.UnitExists(thisUnit) then
         sentRange = { guid = br.game.UnitGUID(thisUnit), at = now, state = rangeState(thisUnit) }
         noteBehindSend(spellID, thisUnit)
+        local refused = rangeRefused
+        if refused and refused.spellID == spellID and refused.guid == sentRange.guid then refused.retry = sentRange end
     end
     local behind, remain = currentCast(now)
     previousSend = lastSend
     lastSend = { spellID = spellID, name = printable(br.functions.spell:getName(spellID)), at = now, behind = behind,
         remain = remain, window = br.engines.cast:getQueueWindow(), gcd = br.functions.spell:getGlobalCD() or 0,
-        cd = br.functions.spell:getSpellCD(spellID) or 0, pushbacks = pushbacks }
+        cd = br.functions.spell:getSpellCD(spellID) or 0, pushbacks = pushbacks,
+        speed = plainNumber(br.game.GetUnitSpeed("player") or 0), target = br.game.UnitGUID("target") }
     if behind then
         castWrite(("pre-cast %s behind %s: %.2fs left, window %.2fs, GCD %.2fs, pushbacks %d, latency %dms | previous send %s"):format(
             lastSend.name, behind, remain or -1, lastSend.window, lastSend.gcd, pushbacks,
@@ -1216,6 +1221,46 @@ function br.debug.cast:noteOutOfRange(spellID, guid)
         printable(br.functions.spell:getName(spellID)), unitName(unit),
         sent and (" (%.2fs before)"):format(br.game.GetTime() - sent.at) or "", sent and sent.state or "?",
         rangeState(unit)))
+    rangeRefused = { spellID = spellID, guid = guid, at = br.game.GetTime() }
+end
+
+-- The spell's next send at that unit landed (within RANGE_RETRY seconds of the refusal): where both were at that
+-- send. 2026-11-18: 8 refusals well inside BR's limit (Ravage at edge 1.4 of 2.88 while prowling in, Rake with the
+-- mob running in); a retry that lands farther out than the refused send says distance wasn't the reason.
+local RANGE_RETRY = 5
+function br.debug.cast:noteRangeLanded(spellID)
+    local refused = rangeRefused
+    if refused == nil or refused.spellID ~= spellID then return end
+    rangeRefused = nil
+    local retry, now = refused.retry, br.game.GetTime()
+    if retry == nil or retry.at - refused.at > RANGE_RETRY or now - retry.at > 1.5 then return end
+    local unit = br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(refused.guid)
+    castWrite(("RANGE LANDED %s → %s %.2fs after the refusal, at that send (%.2fs before): %s"):format(
+        printable(br.functions.spell:getName(spellID)), unit and unitName(unit) or "?", retry.at - refused.at,
+        now - retry.at, retry.state))
+end
+br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SUCCEEDED" }, function(_, _, _, spellID) br.debug.cast:noteRangeLanded(spellID) end)
+
+-- A cast of BR's interrupted: what could have done it. 2026-11-18: a Healing Touch at 16% health interrupted 0.1 s
+-- after the send, and no log said whether the player moved, a mob did it or BR's next send did.
+function br.debug.cast:noteInterrupted(spellID)
+    local send = lastSend and lastSend.spellID == spellID and lastSend
+        or previousSend and previousSend.spellID == spellID and previousSend or nil
+    local now = br.game.GetTime()
+    if send == nil or send.interruptNoted or now - send.at > 15 then return end
+    send.interruptNoted = true
+    castWrite(("INTERRUPTED %s %.2fs after the send: you moving %.1f yd/s (%.1f at the send), falling %s, crowd controlled %s, your target %s, BR's send after it %s | %s"):format(
+        send.name, now - send.at, plainNumber(br.game.GetUnitSpeed("player") or 0), send.speed or -1,
+        tostring(br.game.IsFalling() and true or false), tostring(br.functions.combat:hasHardControl() and true or false),
+        br.game.UnitGUID("target") == send.target and "the same" or "changed",
+        send ~= lastSend and describeSend(lastSend, now) or "none", healthState("player")))
+end
+br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_INTERRUPTED" }, function(_, _, _, spellID) br.debug.cast:noteInterrupted(spellID) end)
+
+-- BR's interacts with a corpse or an object (loot engine, tracker), for the REFUSED line below
+local lastInteract -- { at, what }
+function br.debug.cast:noteInteract(what)
+    lastInteract = { at = br.game.GetTime(), what = printable(what) }
 end
 
 -- The combat log said a unit is immune to a spell of yours (cast:noteImmune): the spell is left alone on it
@@ -1383,7 +1428,8 @@ local function onCastEvent(event, a, b)
         local casting, remain = currentCast(now)
         -- no spell of BR's sent in the last second: the refused action is the player's own or an interact
         -- (2026-11-18: four lines during "Opening" casts read as if BR's send from 30 s before was refused)
-        local notBR = (lastSend == nil or now - lastSend.at > 1) and " | not a spell BR sent (your own action, or an interact)" or ""
+        local notBR = (lastSend == nil or now - lastSend.at > 1) and (" | not a spell BR sent; BR's last interact: "
+            .. (lastInteract and ("%s %.2fs ago"):format(lastInteract.what, now - lastInteract.at) or "none")) or ""
         castWrite(("REFUSED (%s): casting %s | BR's last send %s, GCD then %.2fs, window %.2fs | send before that %s%s"):format(
             printable(b), casting and ("%s, %.2fs left"):format(casting, remain or -1) or "nothing",
             describeSend(lastSend, now), lastSend and lastSend.gcd or -1, lastSend and lastSend.window or -1,
