@@ -1249,10 +1249,14 @@ function br.debug.cast:noteInterrupted(spellID)
     local now = br.game.GetTime()
     if send == nil or send.interruptNoted or now - send.at > 15 then return end
     send.interruptNoted = true
-    castWrite(("INTERRUPTED %s %.2fs after the send: you moving %.1f yd/s (%.1f at the send), falling %s, crowd controlled %s, your target %s, BR's send after it %s | %s"):format(
+    -- 2026-11-18: 4 of 4 interrupted heals right after a kill came in the same instant as a loot window the player
+    -- opened by hand
+    local lootAt = br.engines.lootEngine and br.engines.lootEngine.windowOpenedAt
+    castWrite(("INTERRUPTED %s %.2fs after the send: you moving %.1f yd/s (%.1f at the send), falling %s, crowd controlled %s, your target %s, loot window opened %s, BR's send after it %s | %s"):format(
         send.name, now - send.at, plainNumber(br.game.GetUnitSpeed("player") or 0), send.speed or -1,
         tostring(br.game.IsFalling() and true or false), tostring(br.functions.combat:hasHardControl() and true or false),
         br.game.UnitGUID("target") == send.target and "the same" or "changed",
+        lootAt and now - lootAt <= 15 and ("%.2fs ago"):format(now - lootAt) or "no",
         send ~= lastSend and describeSend(lastSend, now) or "none", healthState("player")))
 end
 br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_INTERRUPTED" }, function(_, _, _, spellID) br.debug.cast:noteInterrupted(spellID) end)

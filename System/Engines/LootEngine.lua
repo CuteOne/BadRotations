@@ -36,6 +36,7 @@ if not lootEngine.metaTable then
 	lootEngine.lootWindowOpen = false -- Track if loot window is currently open
 	lootEngine.lootShown = false      -- LOOT_READY/LOOT_OPENED already handled for this loot
 	lootEngine.windowClosedAt = 0     -- GetTime() the last loot window closed (anyone's)
+	lootEngine.windowOpenedAt = nil   -- GetTime() the last loot window opened (anyone's)
 	lootEngine.lootStartTime = 0      -- GetTime() the current interact was fired (timeout ref)
 	lootEngine.metaTable = {}         -- MetaTable for the engine
 	lootEngine.metaTable.__index = {
@@ -437,6 +438,7 @@ if not lootEngine.metaTable then
 		-- comes first counts, once per interact.
 		local function lootShown()
 			lootEngine.lootWindowOpen = true
+			lootEngine.windowOpenedAt = GetTime()
 			lootEngine.isLooting = false
 			if lootEngine.lootShown then return end
 			lootEngine.lootShown = true
