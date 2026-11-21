@@ -1602,6 +1602,21 @@ stealthEvents:SetScript("OnEvent", function()
         if not info then break end
         debuffs[#debuffs + 1] = printable(info.name)
     end
+    -- Enemies near enough to have noticed you (does Forever drop stealth when one does?), nearest first
+    local near = {}
+    pcall(function()
+        local enemies = br.engines.enemiesEngineFunctions:getEnemies("player", 45, true)
+        for i = 1, #enemies do
+            local u = enemies[i]
+            local centre = br.functions.range:getCenterDistance("player", u)
+            if centre then
+                near[#near + 1] = { centre, ("%s lvl %s %.1f yd %s"):format(unitName(u), tostring(plainNumber(br.game.UnitLevel(u))),
+                    centre, br.functions.unit:getFacing(u, "player") and "facing you" or "facing away") }
+            end
+        end
+        table.sort(near, function(x, y) return x[1] < y[1] end)
+        for i = 1, #near do near[i] = i <= 4 and near[i][2] or nil end
+    end)
     local lastError = br.readers.common.lastError
     formWrite(("STEALTH LOST out of combat after %.1fs in %s | BR's last send %s, last interact %s | last error \"%s\" %.1fs ago | speed %.1f, swimming %s, falling %s, target %s | your debuffs: %s | %s"):format(
         now - since, formName(br.game.GetShapeshiftForm()), describeSend(lastSend, now),
@@ -1609,7 +1624,8 @@ stealthEvents:SetScript("OnEvent", function()
         printable(lastError.message), now - (lastError.at or 0), plainNumber(br.game.GetUnitSpeed("player") or 0),
         tostring(br.game.IsSwimming() and true or false), tostring(br.game.IsFalling() and true or false),
         br.game.UnitExists("target") and printable(br.game.UnitName("target")) or "none",
-        #debuffs > 0 and table.concat(debuffs, ", ") or "none", healthState("player")))
+        #debuffs > 0 and table.concat(debuffs, ", ") or "none", healthState("player"))
+        .. " | enemies within 45 yd: " .. (#near > 0 and table.concat(near, "; ") or "none"))
 end)
 
 ----------------------------------------------------------------------------------------------------
