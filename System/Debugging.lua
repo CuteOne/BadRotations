@@ -1582,6 +1582,36 @@ formEvents:SetScript("OnEvent", function(_, _, errorType, message)
         notShapeshiftText ~= nil and text == notShapeshiftText and "is" or "is not", printable(notShapeshiftText), formContext()))
 end)
 
+-- Stealth lost out of combat (2026-11-21: Prowl dropped while travelling with nothing BR sent in the logs): what
+-- was going on, so the cause can be read. In combat it's the opener, so no line.
+local stealthAt
+local stealthEvents = br.game.CreateFrame("Frame")
+stealthEvents:RegisterEvent("UPDATE_STEALTH")
+stealthEvents:SetScript("OnEvent", function()
+    local now = br.game.GetTime()
+    if br.game.IsStealthed() then
+        stealthAt = stealthAt or now
+        return
+    end
+    local since = stealthAt
+    stealthAt = nil
+    if since == nil or br.game.InCombatLockdown() then return end
+    local debuffs = {}
+    for i = 1, 8 do
+        local info = br.game.C_UnitAuras.GetDebuffDataByIndex("player", i)
+        if not info then break end
+        debuffs[#debuffs + 1] = printable(info.name)
+    end
+    local lastError = br.readers.common.lastError
+    formWrite(("STEALTH LOST out of combat after %.1fs in %s | BR's last send %s, last interact %s | last error \"%s\" %.1fs ago | speed %.1f, swimming %s, falling %s, target %s | your debuffs: %s | %s"):format(
+        now - since, formName(br.game.GetShapeshiftForm()), describeSend(lastSend, now),
+        lastInteract and ("%s %.2fs ago"):format(lastInteract.what, now - lastInteract.at) or "none",
+        printable(lastError.message), now - (lastError.at or 0), plainNumber(br.game.GetUnitSpeed("player") or 0),
+        tostring(br.game.IsSwimming() and true or false), tostring(br.game.IsFalling() and true or false),
+        br.game.UnitExists("target") and printable(br.game.UnitName("target")) or "none",
+        #debuffs > 0 and table.concat(debuffs, ", ") or "none", healthState("player")))
+end)
+
 ----------------------------------------------------------------------------------------------------
 -- Loot recorder (diagnostic): the loot engine's lines, also in Loot.log, so a corpse looted twice
 -- or a window BR didn't open can be read without Addon Debug Messages or a chat paste (2026-10-12:
