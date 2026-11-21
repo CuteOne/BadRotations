@@ -916,9 +916,9 @@ function br.debug.idle:watch(paused)
         return
     end
     idleRuns = idleRuns + 1
-    -- swinging at a target in melee isn't idle: it restarts the clock, as an action does (2026-11-01: 10 s of
+    -- swinging at a unit in melee isn't idle: it restarts the clock, as an action does (2026-11-01: 10 s of
     -- swings were logged as idle the moment the target died)
-    if br.functions.unit:isAutoAttacking() and br.game.UnitExists("target") and br.functions.range:getDistance("target") < 5 then
+    if br.functions.unit:isSwinging() then
         lastActionAt = now
         return
     end

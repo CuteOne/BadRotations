@@ -104,8 +104,7 @@ local function sample()
 	end
 	local busy = br.game.UnitCastingInfo("player") ~= nil or br.game.UnitChannelInfo("player") ~= nil
 		or (br.functions.spell:getGlobalCD() or 0) > 0
-	local swinging = not busy and unitFns:isAutoAttacking() and br.game.UnitExists("target")
-		and br.functions.range:getDistance("target") < 5
+	local swinging = not busy and unitFns:isSwinging()
 	if busy then
 		f.busy = f.busy + dt
 	elseif swinging then

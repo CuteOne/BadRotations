@@ -49,7 +49,7 @@ local autoAttacking = false
 -- StartAttacks in 0.3 s at 88 ms latency). Sent while the player casts, the swing waits for the
 -- cast's end, and so does the game's answer: the wait counts from there (2026-10-26 21:30: every
 -- start sent behind a Lightning Bolt went out twice, 0.3 s apart).
-local attackSentAt, attackSentGUID = -math.huge, nil
+local attackSentAt, attackSentGUID, attackSentUnit = -math.huge, nil, nil
 
 -- When the player's target last changed (PLAYER_TARGET_CHANGED, Readers/common.lua)
 local targetChangedAt = 0
@@ -728,6 +728,14 @@ function unit:isAttackingOthers(thisUnit)
 end
 
 function unit:isAutoAttacking() return autoAttacking end
+
+-- True while auto attack is on and the unit it swings at is in melee: the unit BR started it on (the melee pick,
+-- your target or not), else your target (2026-11-21: 17 s of swings at the pick scored idle, the target had fled)
+function unit:isSwinging()
+	if not autoAttacking then return false end
+	local at = attackSentGUID ~= nil and br.game.UnitGUID(attackSentUnit) == attackSentGUID and attackSentUnit or "target"
+	return br.game.UnitExists(at) and br.functions.range:getDistance(at) < 5
+end
 
 -- When BR last sent a start of auto attack, and at whom (GUID): kept as sent, unlike attackSentAt, which the
 -- game's answer clears; so an auto attack that comes on can be told BR's from the player's own
@@ -1581,7 +1589,7 @@ function unit:startAttack(thisUnit)
 	if br.engines.cast:getCastTimeRemain("player") > 0 then return false end
 	local _, _, sentAt = br.engines.cast:getLastSend()
 	if sentAt and now - sentAt < br.functions.misc:getRoundTripHold() then return false end
-	attackSentAt, attackSentGUID = now, guid
+	attackSentAt, attackSentGUID, attackSentUnit = now, guid, thisUnit or "target"
 	lastStartAt, lastStartGUID = now, guid
 	br.engines.cast:noteAction()
 	br.game.StartAttack(thisUnit)
