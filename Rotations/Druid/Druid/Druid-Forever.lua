@@ -182,6 +182,7 @@ local freeDPS
 local freeHeal
 local inForm
 local noShapeshiftPower
+local savingForForm
 local targetOnly
 local dyn5, dyn30 -- BR's melee and 30 yd picks this tick, or your target only (targetOnly)
 local cleave -- Cat Form: the 2 or 3 enemies fighting you in melee (cleavePack), the sim's cleave; else nil
@@ -650,12 +651,13 @@ actionList.Defensive = function()
     end
     -- Rejuvenation: in combat only when already out of Cat, Bear and Moonkin Form (too slow for two shifts). Recast
     -- only once gone (a recast throws away its last tick; Bloom heals when it runs out). Out of combat only on the
-    -- move: standing still, the Healing Touch above heals more for the mana and waits for it.
+    -- move: standing still, the Healing Touch above heals more for the mana and waits for it. Not while saving
+    -- mana for the form: back in it the fight ends sooner than the ticks heal.
     local function rejuvenationDue(thisUnit)
         return not buff.rejuvenation.exists(thisUnit)
     end
     local rejuvenationNow = unit.inCombat() or unit.moving() or not ui.checked("Healing Touch")
-    if ui.checked("Rejuvenation") and rejuvenationNow
+    if ui.checked("Rejuvenation") and rejuvenationNow and not savingForForm
         and (not unit.inCombat() or not (inForm or buff.moonkinForm.exists()))
     then
         if unit.hpAfterHeals() <= ui.value("Rejuvenation") and rejuvenationDue("player") and not buff.clearcasting.exists()
@@ -1527,8 +1529,9 @@ actionList.Combat = function()
         if var.openerHold then return true end
     end
     -- Faerie Fire: any form on Forever, anyone's counts. Target only; in Cat/Bear above the mana reserve (heals and
-    -- shifting back need it). Never from Prowl or on fodder.
-    if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not buff.prowl.exists()
+    -- shifting back need it), and not while saving mana for the form. Never from Prowl or on fodder.
+    if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not savingForForm
+        and not buff.prowl.exists()
         and not unit.fodder("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
@@ -1702,6 +1705,11 @@ local function runRotation()
     noShapeshiftPower = ((not buff.catForm.exists() or energy < ui.value("Break Form for Heals Below Energy"))
         and (not buff.bearForm.exists() or rage < ui.value("Break Form for Heals Below Rage")))
         or not unit.inCombat()
+    -- In combat out of the toggle's Cat or Bear Form without the mana to shift back: mana is kept for the form
+    -- (no Faerie Fire, no Rejuvenation; heals from the Regrowth threshold down still go out)
+    local formCost = shiftBackCost()
+    savingForForm = unit.inCombat() and not inForm and not buff.moonkinForm.exists() and formCost > 0
+        and not power.mana.affordable(formCost)
 
     ---------------------
     --- Begin Profile ---
