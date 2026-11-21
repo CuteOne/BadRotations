@@ -50,6 +50,8 @@ local castIntentLocks = {} -- Tracks cast intent to prevent multiple cast.able()
 --            most 10 sec). Learned from the game rather than refusing cast-time spells on the move,
 --            since some clients and buffs allow those (2026-10-28: the racial module's Gift of the Naaru
 --            sent every 0.2 s while the player ran, 6 refusals in a second).
+--   outdoors - "Can only use outside": this spell, 5 sec. The client can say you're outdoors where the server
+--            doesn't (2026-11-21: Travel Form sent 16 times through buildings, one refusal a second).
 --   lowlevel - "Target is too low level": this spell (your rank of it) on this unit, until the unit's level changes
 --            (at most 10 min). Forever drops a spell's old ranks once the next is learned, so there's no lower rank to
 --            cast instead (2026-11-14: Mark of the Wild sent 3 times in 3 s at a low-level Warlock, each refused).
@@ -64,7 +66,7 @@ local castIntentLocks = {} -- Tracks cast intent to prevent multiple cast.able()
 --            memory's business: such a unit is kept out of targeting while it lasts (br.lists.noTouchUnits), so
 --            add it there. (2026-11-18: Faerie Fire sent at every Elemental Slave, each one immune.)
 -- ─────────────────────────────────────────────────────────────────────────────
-local REJECT_DURATION = { aura = 30, los = 1.0, facing = 0.5, behind = 3.0, range = 0.5, cancelled = 3.0, moving = 10, lowlevel = 600 }
+local REJECT_DURATION = { aura = 30, los = 1.0, facing = 0.5, behind = 3.0, range = 0.5, cancelled = 3.0, moving = 10, outdoors = 5, lowlevel = 600 }
 local UNIT_WIDE_REJECT = { los = true, facing = true, behind = true }
 -- Only attribute an error to BR's last cast if that cast was this recent; older
 -- errors most likely came from the player's own button presses.
@@ -467,6 +469,7 @@ local function rejectionKindForError(message)
 	end
 	if message == errorText("SPELL_FAILED_NOT_BEHIND", "You must be behind your target.") then return "behind" end
 	if message == errorText("SPELL_FAILED_MOVING", "Can't do that while moving") then return "moving" end
+	if message == errorText("SPELL_FAILED_ONLY_OUTDOORS", "Can only use outside") then return "outdoors" end
 	if message == errorText("SPELL_FAILED_LOWLEVEL", "Target is too low level") then return "lowlevel" end
 	if message == errorText("SPELL_FAILED_OUT_OF_RANGE", "Out of range.")
 		or message == errorText("ERR_OUT_OF_RANGE", "Out of range.")
@@ -662,6 +665,8 @@ function cast:handleCastError(message)
 		if E.lastTimedSend ~= nil and (br.game.GetTime() - E.lastTimedSendAt) <= REJECT_ATTRIBUTION_WINDOW then
 			refused = E.lastTimedSend
 		end
+		cast:setRejected(kind, refused, br.game.UnitGUID("player"), duration)
+	elseif kind == "outdoors" then
 		cast:setRejected(kind, refused, br.game.UnitGUID("player"), duration)
 	elseif kind == "lowlevel" then
 		-- A lower rank is tried next (spell:rankForUnit); only with none left is the spell left on that unit

@@ -279,6 +279,10 @@ local function runCastFunction(self, thisUnit, castType, minUnits, effectRng, sp
 		E.recordRefusal(spellID, "MOVING", "the game refused it while you move; waits until you stop")
 		return false
 	end
+	if br.engines.cast:isRejected("outdoors", spellID, "player") then
+		E.recordRefusal(spellID, "OUTDOORS", "the game just said it only works outside")
+		return false
+	end
 
 	-- ── Step 14: Range check ──────────────────────────────────────────────────
 	local inRange, rangeDetail = E.checkRange(ctx, thisUnit, castType)
