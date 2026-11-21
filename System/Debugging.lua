@@ -1617,6 +1617,24 @@ stealthEvents:SetScript("OnEvent", function()
         table.sort(near, function(x, y) return x[1] < y[1] end)
         for i = 1, #near do near[i] = i <= 4 and near[i][2] or nil end
     end)
+    -- Game objects near you (a trap or vent that reveals? 2026-11-21: only happened in one area), nearest first
+    local objects = {}
+    pcall(function()
+        local px, py, pz = br.game.ObjectPosition("player")
+        for i = 1, br.game.GetObjectCount() or 0 do
+            local obj = br.game.GetObjectWithIndex(i)
+            if obj and br.game.ObjectIsGameObject(obj) then
+                local x, y, z = br.game.ObjectPosition(obj)
+                local dist = x and math.sqrt((x - px) ^ 2 + (y - py) ^ 2 + (z - pz) ^ 2)
+                if dist and dist <= 30 then
+                    objects[#objects + 1] = { dist, ("%s (%s) %.1f yd"):format(printable(br.game.ObjectName(obj)),
+                        tostring(br.game.ObjectID(obj)), dist) }
+                end
+            end
+        end
+        table.sort(objects, function(x, y) return x[1] < y[1] end)
+        for i = 1, #objects do objects[i] = i <= 5 and objects[i][2] or nil end
+    end)
     local lastError = br.readers.common.lastError
     formWrite(("STEALTH LOST out of combat after %.1fs in %s | BR's last send %s, last interact %s | last error \"%s\" %.1fs ago | speed %.1f, swimming %s, falling %s, target %s | your debuffs: %s | %s"):format(
         now - since, formName(br.game.GetShapeshiftForm()), describeSend(lastSend, now),
@@ -1625,7 +1643,8 @@ stealthEvents:SetScript("OnEvent", function()
         tostring(br.game.IsSwimming() and true or false), tostring(br.game.IsFalling() and true or false),
         br.game.UnitExists("target") and printable(br.game.UnitName("target")) or "none",
         #debuffs > 0 and table.concat(debuffs, ", ") or "none", healthState("player"))
-        .. " | enemies within 45 yd: " .. (#near > 0 and table.concat(near, "; ") or "none"))
+        .. " | enemies within 45 yd: " .. (#near > 0 and table.concat(near, "; ") or "none")
+        .. " | objects within 30 yd: " .. (#objects > 0 and table.concat(objects, "; ") or "none"))
 end)
 
 ----------------------------------------------------------------------------------------------------
