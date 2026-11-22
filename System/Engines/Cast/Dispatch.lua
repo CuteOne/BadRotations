@@ -257,8 +257,8 @@ function E.castingSpell(ctx, thisUnit, castType, debug)
 		local after = castBeforeKey ~= nil and cast:getCastTime(ctx.spellID) or 0
 		local castKey = castBeforeKey or (castEnd and E.currentCastKey()) or nil
 		local endsBy = (castEnd and castEnd / 1000 or now) + after + hold
-		-- its costs are promised until the client charges them (see E.promiseCosts); Clearcasting makes it free
-		if not br.functions.aura:isBuffUp("clearcasting") then
+		-- its costs are promised until the client charges them (see E.promiseCosts), unless Clearcasting makes it free
+		if not E.freeWithClearcasting(ctx.spellID) then
 			if castBeforeKey == nil and br.game.C_Spell.IsCurrentSpell(ctx.spellID) and castEnd == nil then
 				E.promiseCosts(ctx.spellID, now + 6, true)                       -- on-next-swing: until the swing
 			else

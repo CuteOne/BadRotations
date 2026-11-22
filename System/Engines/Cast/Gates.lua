@@ -376,8 +376,8 @@ local function gateUsable(ctx, thisUnit, castType, allTalents, allSpells) -- lua
 		end
 		return true
 	end
-	-- Clearcasting / Omen of Clarity: the next cast is free, so promised power doesn't matter
-	local freeCast = br.functions.aura:isBuffUp("clearcasting")
+	-- Clearcasting / Omen of Clarity: the next damage or healing cast is free, so promised power doesn't matter
+	local freeCast = E.freeWithClearcasting(ctx.spellID)
 	-- IsSpellUsable returns false when the player lacks resources, wrong form, etc.
 	-- nil means "usable but no resource requirement" — treat as pass.
 	if ctx.isUsable ~= false then

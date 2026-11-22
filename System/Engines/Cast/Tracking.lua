@@ -812,6 +812,14 @@ end
 -- swing with "Not enough rage". Like a player keeping a tally, each send records its costs here
 -- and the usability gate requires current power minus what's promised to cover the next spell.
 -- ─────────────────────────────────────────────────────────────────────────────
+-- Clearcasting makes the next damage or healing spell free, not a shapeshift or buff: while it was up the cost
+-- check was skipped for every spell, and Cat Form went out 9 times in 2 s on 273-419 of its 430 mana (2026-11-21
+-- 16:55, Druid-Forever on Beta)
+function E.freeWithClearcasting(spellID)
+	if not br.functions.aura:isBuffUp("clearcasting") then return false end
+	return br.game.C_Spell.IsSpellHarmful(spellID) or br.functions.spell:getHealAmount(spellID) ~= nil
+end
+
 E.promised = {} -- { spellID, type, amount, untilTime, swing, castKey, after, hold, send }
 local promiseSends = 0 -- numbers each send's promises, so a failed send drops all of its costs together
 
