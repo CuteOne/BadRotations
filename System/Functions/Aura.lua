@@ -150,8 +150,31 @@ local bleedSnapshotKeys = { rake = true, rip = true, rupture = true, garrote = t
 
 local exsanguinateKeys = { crimsonTempest = true, garrote = true, rupture = true }
 
--- One pass over a unit's buffs or debuffs for an aura with this name (aura:findByName)
+-- A unit's buffs or debuffs by name (first of each), read once a frame and kept with the frame's lookups: each name
+-- lookup read the whole list, ~80 a second at ~120 us (2026-11-21 deep profile, the top of BR's own time). false when
+-- a name can't be a key (secret on Forever).
+local function nameIndex(unit, filter, isHarmful)
+	local key = lookupKey(isHarmful and "ND" or "NB", unit, "", filter)
+	if not key then return false end
+	local index = lookups[key]
+	if index ~= nil then return index end
+	local read = isHarmful and br.game.C_UnitAuras.GetDebuffDataByIndex or br.game.C_UnitAuras.GetBuffDataByIndex
+	index = {}
+	for i = 1, 40 do
+		local auraInfo = read(unit, i, filter)
+		if not auraInfo then break end
+		local name = auraInfo.name
+		if not br.functions.misc:canUseValue(name) then index = false break end
+		if name ~= nil and index[name] == nil then index[name] = auraInfo end
+	end
+	lookups[key] = index
+	return index
+end
+
+-- The first of a unit's buffs or debuffs with this name (aura:findByName)
 local function scanByName(name, unit, filter, isHarmful)
+	local index = nameIndex(unit, filter, isHarmful)
+	if index then return index[name] end
 	local read = isHarmful and br.game.C_UnitAuras.GetDebuffDataByIndex or br.game.C_UnitAuras.GetBuffDataByIndex
 	for i = 1, 40 do
 		local auraInfo = read(unit, i, filter)
