@@ -13,9 +13,10 @@ local _, br = ...
 --                 busy (casting, channelling or the GCD running) or swinging at a target in melee;
 --                 idle with an enemy within 8 yd (Idle.log's rule); time at full energy, rage,
 --                 focus or runic power; each 30 s+ cooldown among the profile's abilities while it
---                 is ready and usable
+--                 is ready and usable; your lowest health and the mana you had then
 --   power events  mana spent and gained (not the mana a death empties)
 --   your casts    per spell: casts, and the mana each cost (combat log SPELL_CAST_SUCCESS)
+--   at the end    Energy left unspent (Cat Form)
 --   between fights (the "rest" before each fight): seconds since the last fight ended, time drinking
 --                 and eating (the player's aura changes), mana gained, and spells cast meanwhile with
 --                 their mana (the out-of-combat heal, buffs)
@@ -86,6 +87,15 @@ local function sample()
 	local dt = now - f.sampledAt
 	f.sampledAt = now
 	local unitFns = br.functions.unit
+	-- the closest call and the mana there was to heal it (2026-11-22: is mana turned into Energy missed later?)
+	local health, maxHealth = br.game.UnitHealth("player"), br.game.UnitHealthMax("player")
+	if usable(health) and usable(maxHealth) and maxHealth > 0 and health > 0 then
+		local percent = health * 100 / maxHealth
+		if f.lowHealth == nil or percent < f.lowHealth then
+			local mana = br.game.UnitPower("player", 0)
+			f.lowHealth, f.manaAtLow = percent, usable(mana) and mana or "hidden"
+		end
+	end
 	-- BR not playing: Power off (2026-10-26: a death on purpose with Power off was scored as the
 	-- profile's 0 dps, 16.8 s idle fight), or paused for something other than its own cast
 	local pauseReason = br.runner and br.runner.state and br.runner.state.pauseReason
@@ -171,6 +181,7 @@ local function stop(rotationFight)
 	sample()
 	if sampler then sampler:Cancel(); sampler = nil end
 	current.manaEnd = br.game.UnitPower("player", 0)
+	if br.game.UnitPowerType("player") == 3 then current.energyEnd = br.game.UnitPower("player", 3) end
 	current.ended = true
 	rest = newRest(usable(current.manaEnd) and current.manaEnd or nil, true)
 	updateRestBuffs() -- already drinking as combat ends: counted from now
@@ -236,6 +247,8 @@ local function write(rotationFight)
 		"manaSpent", f.manaSpent, "manaGained", f.manaGained, "perMana", f.manaSpent > 0 and effective / f.manaSpent or 0,
 		"manaStart", manaStart, "manaEnd", manaEnd }))
 	fightLine("deaths " .. fields({ "you", f.deaths, "group", f.groupDeaths }))
+	fightLine("low " .. fields({ "health", f.lowHealth or "unknown", "manaThen", f.manaAtLow or "unknown",
+		"energyEnd", usable(f.energyEnd) and f.energyEnd or "none" }))
 	if next(f.bySpell) then fightLine("spells " .. namedList(f.bySpell, TOP_SPELLS)) end
 	if next(f.casts) then fightLine("spellCasts " .. namedList(f.casts)) end
 	if next(f.castMana) then fightLine("spellMana " .. namedList(f.castMana)) end
