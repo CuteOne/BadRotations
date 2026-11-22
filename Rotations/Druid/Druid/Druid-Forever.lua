@@ -79,7 +79,9 @@ local function options()
         tip = "Select Spell to Open with from Stealth (falls back to the next learned option). Ravage and Shred need you behind the target: "
             .. "from Prowl you get 4 sec in melee range to step behind it (over once you stand still or it attacks you), then Rake or Claw" })
     ui.checkbox(section, "Tiger's Fury", { checked = true, tip = "Use Tiger's Fury on cooldown in Cat Form" })
-    ui.checkbox(section, "Shifting Power", { checked = true, tip = "Use Shifting Power (talent) to convert Mana into Energy in Cat Form" })
+    ui.spinner(section, "Shifting Power", { value = 50, checked = true,
+        tip = "Use Shifting Power (talent) to convert Mana into Energy in Cat Form",
+        boxTip = "Only while the cast leaves at least this percent of your mana, so the next fight doesn't start empty" })
     ui.checkbox(section, "Feral Charge (Cat)", { checked = true, tip = "Leap behind your target from 8-25 yards in combat (talent)" })
     ui.checkbox(section, "Cower", { tip = "In a group, Cower when you pull your target's attention in Cat Form, while a tank is alive within 40 yards to take it back" })
 
@@ -1142,9 +1144,11 @@ actionList.CatForm = function()
     local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
     local tune = CAT_TUNING[build]
     -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
-    -- the shift back's mana
+    -- the shift back's mana, and the option's share of max mana (2026-11-22: its cost carried into the next pulls,
+    -- which started near empty; one ended in a death)
     if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= 53 and not buff.clearcasting.exists()
-        and power.mana.affordable(cast.cost.shiftingPower(), healCost() + cast.cost.catForm())
+        and power.mana.affordable(cast.cost.shiftingPower(),
+            math.max(healCost() + cast.cost.catForm(), power.mana.max() * ui.value("Shifting Power") / 100))
     then
         if cast.shiftingPower() then
             ui.debug("Casting Shifting Power")
