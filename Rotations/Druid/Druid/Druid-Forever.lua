@@ -1521,9 +1521,11 @@ actionList.Combat = function()
     end
     -- Feral Charge (Bear) to engage
     if bearChargeEngage("") then return true end
-    -- Fodder: the auto attack above takes it, no Energy or Rage on it
+    -- Fodder: the auto attack above takes it, no Energy or Rage on it. Only when it's your target: auto attack swings
+    -- at your target, so fodder BR picked beside it gets the form's list (2026-11-22: an Earthgrab Totem pick sat
+    -- 24 s at 21 health while the swing stayed on the fleeing Witch Doctor)
     local targetFodder = unit.fodder("target")
-    local meleeFodder = inMelee and unit.fodder(dyn5)
+    local meleeFodder = inMelee and unit.fodder(dyn5) and unit.isUnit(dyn5, "target")
     -- Cat Opener out of Prowl: the first hit on a new target, ahead of Faerie Fire (see openerPending)
     if activeForm == "cat" and buff.catForm.exists() and inMelee and not targetFodder and not buff.prowl.exists() and openerPending() then
         if actionList.CatOpener() then
