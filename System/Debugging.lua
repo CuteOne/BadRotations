@@ -1289,7 +1289,8 @@ end
 -- The game refused a BR cast with "Not enough <power>" (2026-11-15, Forever: Cat Form refused 129 times on 21-64
 -- mana while BR's gate let it through). What the cost API gave for it, raw, and what BR made of it, to find which
 -- field holds the cost the gate missed.
-function br.debug.cast:notePowerRefusal(spellID, powerType, power)
+-- A spell's costs as the API gives them (raw) and as BR reads them
+local function costTexts(spellID)
     local raw = {}
     local list = br.game.C_Spell.GetSpellPowerCost(spellID)
     if type(list) == "table" then
@@ -1304,11 +1305,30 @@ function br.debug.cast:notePowerRefusal(spellID, powerType, power)
     for _, cost in ipairs(br.functions.power:getSpellCosts(spellID)) do
         read[#read + 1] = ("%s of type %s"):format(tostring(plainNumber(cost.amount)), tostring(plainNumber(cost.type)))
     end
+    return type(list) ~= "table" and ("not a table: " .. tostring(list)) or (#raw == 0 and "no costs" or table.concat(raw, "; ")),
+        #read == 0 and "free" or table.concat(read, ", ")
+end
+
+function br.debug.cast:notePowerRefusal(spellID, powerType, power)
+    local api, read = costTexts(spellID)
     castWrite(("NOT ENOUGH POWER %s (%s): power %s of type %s (max %s) | API: %s | BR read: %s | waits until the power is higher"):format(
         printable(br.functions.spell:getName(spellID)), tostring(spellID), tostring(power), tostring(powerType),
-        tostring(plainNumber(br.game.UnitPowerMax("player", powerType))),
-        type(list) ~= "table" and ("not a table: " .. tostring(list)) or (#raw == 0 and "no costs" or table.concat(raw, "; ")),
-        #read == 0 and "free" or table.concat(read, ", ")))
+        tostring(plainNumber(br.game.UnitPowerMax("player", powerType))), api, read))
+end
+
+-- Does the cost API already give a Clearcasting discount? (2026-11-22: BR treats Clearcasting as free, but TBC
+-- Shaman's takes 40% off.) Each send keeps the spell's cost read without Clearcasting; a send BR treats as free
+-- logs what the API says now next to it. If the API reflects the discount, BR's Clearcasting shortcut can go.
+local costWithoutClearcasting = {}
+function br.debug.cast:noteSendCost(spellID, free)
+    local api, read = costTexts(spellID)
+    if not free then
+        costWithoutClearcasting[spellID] = read
+        return
+    end
+    castWrite(("CLEARCASTING SEND %s (%s): API now: %s | BR read now: %s | BR read without Clearcasting: %s"):format(
+        printable(br.functions.spell:getName(spellID)), tostring(spellID), api, read,
+        costWithoutClearcasting[spellID] or "not seen yet"))
 end
 
 -- The game refused a BR cast with "You must be behind your target" (2026-10-19, TBC Anniversary: Shred
