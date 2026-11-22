@@ -1316,13 +1316,13 @@ function br.debug.cast:notePowerRefusal(spellID, powerType, power)
         tostring(plainNumber(br.game.UnitPowerMax("player", powerType))), api, read))
 end
 
--- Does the cost API already give a Clearcasting discount? (2026-11-22: BR treats Clearcasting as free, but TBC
--- Shaman's takes 40% off.) Each send keeps the spell's cost read without Clearcasting; a send BR treats as free
--- logs what the API says now next to it. If the API reflects the discount, BR's Clearcasting shortcut can go.
+-- BR takes a Clearcasting discount from the cost the game reports (2026-11-22: Forever gave Energy 0 under it; TBC
+-- Shaman's takes 40% off). Each send keeps the spell's cost read without Clearcasting; a send with Clearcasting up
+-- logs what the API says now next to it, so a client that reports the full cost shows.
 local costWithoutClearcasting = {}
-function br.debug.cast:noteSendCost(spellID, free)
+function br.debug.cast:noteSendCost(spellID, clearcasting)
     local api, read = costTexts(spellID)
-    if not free then
+    if not clearcasting then
         costWithoutClearcasting[spellID] = read
         return
     end

@@ -376,12 +376,12 @@ local function gateUsable(ctx, thisUnit, castType, allTalents, allSpells) -- lua
 		end
 		return true
 	end
-	-- Clearcasting / Omen of Clarity: the next damage or healing cast is free, so promised power doesn't matter
-	local freeCast = E.freeWithClearcasting(ctx.spellID)
+	-- A discount (Clearcasting, Omen of Clarity) is in the cost the game reports: on Forever Ravage, Rake, Claw and
+	-- Ferocious Bite read Energy 0 under Clearcasting (2026-11-22 Cast.log); a shortcut that treated every spell as
+	-- free sent Cat Form 9 times in 2 s on too little mana (2026-11-21 16:55), and TBC Shaman's takes only 40% off.
 	-- IsSpellUsable returns false when the player lacks resources, wrong form, etc.
 	-- nil means "usable but no resource requirement" — treat as pass.
 	if ctx.isUsable ~= false then
-		if freeCast then return true end
 		-- Power earlier casts have taken but the client hasn't charged yet isn't available
 		local affordable, detail = E.affordableAfterPromised(ctx.spellID)
 		if not affordable then return false, "NOT_USABLE", detail end
@@ -390,14 +390,12 @@ local function gateUsable(ctx, thisUnit, castType, allTalents, allSpells) -- lua
 		if affordable then return true end
 		return false, "NOT_USABLE", detail
 	end
-	-- Clearcasting / free-next-cast fix: IsSpellUsable reports a spell as unusable when we
-	-- can't afford its BASE cost, even though an Omen-of-Clarity-style proc makes the next
-	-- cast free (TBC's IsSpellUsable does not pre-account for the proc, so a low-energy Shred
-	-- during Clearcasting would otherwise be skipped). Bypass ONLY when the sole failure is
-	-- insufficient power (not a wrong-form/other failure) AND the active spec has a live
-	-- clearcasting buff. Nil-guarded so specs without a "clearcasting" buff are unaffected.
-	if ctx.insufficientPower and freeCast then
-		return true
+	-- TBC's IsSpellUsable says short of power on the base cost while Clearcasting is up (a low-energy Shred
+	-- would be skipped): then, and only for power, the cost the game reports decides
+	if ctx.insufficientPower and br.functions.aura:isBuffUp("clearcasting") then
+		local affordable, detail = E.affordableAfterPromised(ctx.spellID)
+		if affordable then return true end
+		return false, "NOT_USABLE", detail
 	end
 	return false, "NOT_USABLE",
 		"IsSpellUsable=false (wrong form / insufficient power)"
