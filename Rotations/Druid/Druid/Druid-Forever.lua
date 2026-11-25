@@ -187,10 +187,6 @@ local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { k
 local STEALTH_OPENERS = { "pounce", "ravage", "shred", "rake", "claw" }
 local STEALTH_OPENER_NAMES = { pounce = "Pounce", ravage = "Ravage", shred = "Shred", rake = "Rake", claw = "Claw" }
 local OPENS_BEHIND = { ravage = true, shred = true }
--- In front of the target, time to step behind it for Ravage or Shred: while you keep moving in Prowl (out of Prowl
--- up to STEALTH_WAIT seconds), then the next opener that works from the front. Not while it attacks you, and over
--- once you've stood still for STEALTH_STILL seconds.
-local STEALTH_WAIT, STEALTH_STILL = 4, 1.5
 -- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
 -- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
 --   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
@@ -522,25 +518,15 @@ local function catChargeReady(thisUnit)
         and dist >= CHARGE_MIN and dist < CHARGE_MAX and cast.able.feralChargeCat(thisUnit)
 end
 
+-- In front of the target, time to step behind it for Ravage or Shred (unit.behindWait), then the next opener that
+-- works from the front
 local function stealthWait(spellName)
-    if unit.isUnit("targettarget", "player") then return false end
-    -- The game refused it from where BR counts as behind: no spot BR could wait for, open from the front now
-    if unit.behindRefused("target") then return false end
-    local guid, now = unit.guid("target"), util.time()
-    local w = var.stealthWait
-    if w == nil or w.guid ~= guid then
-        w = { guid = guid, since = now }
-        var.stealthWait = w
-        if unit.standingTime() <= STEALTH_STILL then
-            ui.debug((buff.prowl.exists() and "Stealth Opener: while you move, time to get behind %s for %s"
-                or ("Opener: up to " .. STEALTH_WAIT .. " s to get behind %s for %s")):format(unit.name("target") or "target", spellName))
-        end
+    local waiting, started = unit.behindWait("target")
+    if started then
+        ui.debug((buff.prowl.exists() and "Stealth Opener: while you move, time to get behind %s for %s"
+            or "Opener: time to get behind %s for %s"):format(unit.name("target") or "target", spellName))
     end
-    -- In Prowl no time limit while you move: getting behind can mean walking around the pack
-    if not w.over then
-        w.over = (not buff.prowl.exists() and now - w.since > STEALTH_WAIT) or unit.standingTime() > STEALTH_STILL
-    end
-    return not w.over
+    return waiting
 end
 
 -- The opener's pick can't go out yet: short of its Energy, hold everything else for it (var.openerHold); refused for
@@ -1252,7 +1238,7 @@ actionList.CatOpener = function()
     var.openerHold = false
     if not buff.catForm.exists() then return false end
     if not unit.valid("target") or unit.deadOrGhost("target") or unit.distance("target") >= 5 then
-        var.stealthWait = nil -- the time to get behind starts again on reaching melee range
+        unit.behindWaitRestart() -- the time to get behind starts again on reaching melee range
         return false
     end
     if unit.player("target") then return false end
