@@ -1323,6 +1323,18 @@ actionList.CatForm = function()
     local ttd = unit.ttd(thisUnit)
     local behind = unit.isBehind(thisUnit)
     local finish = spell.ferociousBite.kills(thisUnit)
+    -- The talents the sim's numbers depend on. Without Shredding Attacks, Shred costs 60 Energy to Claw's 45, so Claw
+    -- is the paid builder even from behind (a Clearcasting Shred is free either way).
+    local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
+    local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
+    local tune = CAT_TUNING[build]
+    local cl = cleave and CLEAVE_TUNING[#cleave][build] or nil -- the cleave row, in a cleave
+    local ripUp = debuff.rip.exists(thisUnit)
+    -- No bleeds on it: no Rake or Rip, Ferocious Bite is the finisher
+    local bleedImmune = noBleeds(thisUnit)
+    -- Fight left for a new Rip to pay off: 8 sec (the sim's), 6 while Rip is the only finisher
+    local ripTime = spell.ferociousBite.known() and 8 or 6
+    local keepsBiteEnergy = spell.predatoryDiscipline.known()
 
     -- * Ferocious Bite
     -- Finish Him!
@@ -1340,11 +1352,6 @@ actionList.CatForm = function()
             return true
         end
     end
-    -- The talents the sim's numbers depend on. Without Shredding Attacks, Shred costs 60 Energy to Claw's 45, so Claw
-    -- is the paid builder even from behind (a Clearcasting Shred is free either way).
-    local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
-    local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
-    local tune = CAT_TUNING[build]
     -- * Shifting Power (talent)
     -- 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
     -- the shift back's mana, and the option's share of max mana (so the next pull doesn't start empty)
@@ -1359,17 +1366,10 @@ actionList.CatForm = function()
     end
 
     -- Finishers, in the sim's order
-    local ripUp = debuff.rip.exists(thisUnit)
-    -- No bleeds on it: no Rake or Rip, Ferocious Bite is the finisher
-    local bleedImmune = noBleeds(thisUnit)
-    -- Fight left for a new Rip to pay off: 8 sec (the sim's), 6 while Rip is the only finisher
-    local ripTime = spell.ferociousBite.known() and 8 or 6
     -- * Ferocious Bite (fight end)
     -- Ferocious Bite spends all your Energy unless Predatory Discipline keeps it, so without the talent only at the end
     -- of the fight: in the last second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: CLEAVE_TUNING)
     -- and at most 55 Energy (more goes on a builder first)
-    local keepsBiteEnergy = spell.predatoryDiscipline.known()
-    local cl = cleave and CLEAVE_TUNING[#cleave][build] or nil
     if cast.able.ferociousBite(thisUnit) and ((ttd <= 1 and comboPoints >= 2)
         or ((ttd < ripTime or bleedImmune) and comboPoints >= (cl and cl.biteCP or 5) and (keepsBiteEnergy or energy <= 55)))
     then
