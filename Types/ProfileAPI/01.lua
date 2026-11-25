@@ -5922,7 +5922,7 @@ local C17 = {}
 --- end
 --- ```
 ---@class BR.cast.opener.Spell
----@overload fun(): boolean
+---@overload fun(thisUnit?: string, castType?: string, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
 ---@field aoe fun(range?: number, minUnits?: number, unit?: string): boolean
 ---@field cone fun(range?: number, angle?: number, minUnits?: number): boolean
 ---@field dead fun(unit?: string): boolean

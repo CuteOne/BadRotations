@@ -274,7 +274,6 @@ function C59.fallTime() end
 ---@return number
 function C59.fightLength(thisUnit) end
 
---- Check if player is flying
 --- Check if a fleeing target has got away from melee: fled out of melee for 2 sec within 30 yd, so finish it
 --- from range. Holds until it dies, stops fleeing in melee range or you ask about another unit.
 --- ```lua
@@ -288,6 +287,10 @@ function C59.fleeingAway(thisUnit) end
 --- Start unit.fleeingAway's wait over (you got into reach some other way, a charge say)
 ---@return nil
 function C59.fleeingAwayRestart() end
+
+--- Check if player is flying
+---@return boolean # True if player is flying
+function C59.flying() end
 
 --- Check if a unit isn't worth an ability: a totem, or anything one average white hit kills
 --- ```lua

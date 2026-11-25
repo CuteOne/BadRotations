@@ -392,6 +392,14 @@ br.api.build.cast = function(api, spell, id, ranks)
     -- won't be up in time, or it can't be cast for about two GCDs. A step whose condition is false
     -- is passed over. The opener resets out of combat without a target, or on a new target.
     -- @function cast.opener.<spell>
+    -- @string thisUnit The target unit for the spell (as cast.<spell>).
+    -- @string castType Defines the type of AoE or special cast conditions.
+    -- @number minUnits Minimum number of units needed to be hit by AoE spell.
+    -- @number effectRng The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
+    -- @tparam boolean|number predict ground: true to predict enemy movement. cone: its angle in degrees;
+    -- rect: its full width in yards.
+    -- @bool predictPad Pads the prediction cast time. 'predict' must be true.
+    -- @tab enemies A table of enemy units that the spell should be cast on.
     -- @treturn boolean
     -- @usage
     -- if not debuff.rake.exists("target") then

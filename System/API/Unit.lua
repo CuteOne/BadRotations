@@ -415,7 +415,6 @@ br.api.build.unit = function(api)
         return br.functions.unit:getFightLength(thisUnit or "target")
     end
 
-    --- Check if player is flying
     --- Check if a fleeing target has got away from melee: fled out of melee for 2 sec within 30 yd, so finish it
     -- from range. Holds until it dies, stops fleeing in melee range or you ask about another unit.
     -- @function unit.fleeingAway
@@ -434,6 +433,7 @@ br.api.build.unit = function(api)
         return br.functions.unit:restartFleeingAway()
     end
 
+    --- Check if player is flying
     -- @function unit.flying
     -- @return boolean True if player is flying
     unit.flying = function()
