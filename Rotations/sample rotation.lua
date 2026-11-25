@@ -68,6 +68,8 @@ end
 -- Names you make up to keep a value start with the word local, the first time you use them.
 -- (Guide: "Lua in five minutes")
 local enemy -- the enemy the rotation attacks right now (set in runRotation below)
+-- A value to keep from one check to the next goes in var (var.lastPull = ...), BR's table for
+-- them: you can look at it in game. Don't write "local var = {}".
 
 --------------------
 --- Action Lists ---

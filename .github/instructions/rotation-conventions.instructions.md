@@ -22,6 +22,23 @@ When helping someone with their own profile (unless they say they are working on
 - Spells, buffs and debuffs are named by their keys in the class's lists: `Expansions/<Version>/<CLASS>/Class.lua` (plus a spec file on Retail and MoP) and `Expansions/<Version>/Global.lua`, under `abilities`, `buffs` and `debuffs`. Use the key exactly as written there (`cast.lightningBolt`, not a spell ID or name).
 - Leave the generated `-- Editor types:` block at the top of a profile as it is.
 
+## File layout
+
+Every section in this order, each under its `--- Name ---` banner, and nothing defined outside its section:
+1. A header of 1-3 lines saying what the profile is, then the generated `-- Editor types:` block.
+2. **Toggles**, then **Options**.
+3. **Constants**: every tuning table, yard value and fixed list (`UPPER_CASE` names).
+4. **Locals**: the file-level values, one per line with a short note. Values worth seeing in game (state kept between ticks) go in `var`, the profile API's shared table, which you can inspect with Dev Mode on (`/dump br.api.profile.var`). Never `local var = {}`: that hides it.
+5. **Functions**: every helper, grouped under `-- * Group` headings. None are defined further down.
+6. **State** (only when needed): one `updateState()` that works out what's true this tick (picks, modes, swaps) in `-- * Part` blocks. `runRotation` calls it once, before the lists; lists never call it.
+7. **Action Lists**: only `actionList.Name = function()`. Values a list needs are worked out at its top, never between casts. A list that dispatches (Combat) only picks which list runs.
+8. **Rotation**: `runRotation` sets the per-tick locals, calls `units.get`/`enemies.get` and `updateState()`, then the lists in order.
+9. `registerRotation({...})`.
+
+Each action in a list is one block: a `-- * Spell Name` heading, at most one line saying the rule (the sim or SimC line it follows, if any), then the cast with `ui.debug("Casting <Spell> [<List>]")` and `return true`. Comments state the rule, never its history: incidents and dates go in the commit message.
+
+Before writing a helper, look for it in the profile API. A helper that isn't about this profile's own choices (it would serve other profiles too, or can be made general) is a push-down candidate: when working on BR itself, propose moving it to the profile API (System/API), or to System/Functions with an API entry for profiles to reach it, and drop the profile copy. When helping with someone's own profile, report it instead (see "Stay at profile level").
+
 ## Casting and action lists
 
 - One call per action: `if cast.<spell>(unit) then return true end`. `cast.<spell>()` checks known, usable, power, cooldown, range, line of sight, facing and the GCD itself. Don't put `cast.able.<spell>()`, range, cooldown or power checks in front of it. Add only the conditions that are the player's choice ("under 20% health").

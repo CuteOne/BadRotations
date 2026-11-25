@@ -54,7 +54,7 @@ The runner, `br.runner` (`System/Loader/Rotation.lua`), sits beside the profile 
 **Location:** `Rotations/{Class}/{Spec}/{ProfileName}.lua`  
 **Reference example:** [Rotations/sample rotation.lua](Rotations/sample%20rotation.lua)
 
-Every rotation file **must** follow this structure (order matters):
+Every rotation file **must** follow this structure (order matters): The full section order (Constants, Locals, Functions, State, ...), the action-block shape and the push-down rule for helpers are in [.github/instructions/rotation-conventions.instructions.md](.github/instructions/rotation-conventions.instructions.md) ("File layout").
 
 ```lua
 local function toggles()
@@ -120,7 +120,7 @@ registerRotation({
 - Use `ui.debug("msg")` for debug prints (shown when Bot Options > Debug Options > **Addon Debug Messages** is ticked and set to Profile Only or All; see "Debugging a Profile").
 - Spell references: number `123456`, string `"Fireball"`, or ranked table `{123456, 123457}` (highest known rank is auto-selected).
 - A profile sees only the profile API: the tables in `System/API/` by name (`cast`, `buff`, `debuff`, `cd`, `charges`, `unit`, `units`, `enemies`, `ui`, `module`, `power`, `talent`, `spell`, `has`, `use`, `equiped`, `pet`, `totem`, `glyph`, `heroTree`, `imbues`, `var`), `registerRotation`, `loadSupport` and Lua's standard library (`System/Loader/ProfileAPI.lua`). No `br`, no game API: reading any other name, or setting a global, is an error that names the line (`.tests/profile_env_check.lua` checks every profile). If a profile needs something the API lacks, add it to the API (and Functions below it).
-- `var` keeps values between ticks, is shared with the support files the profile loads, and starts empty for each spec.
+- `var` keeps values between ticks, is shared with the support files the profile loads, and starts empty for each spec. Use it for profile state, never `local var = {}`: the shared table can be inspected in game (Dev Mode, `/dump br.api.profile.var`).
 - The API is built after the profile files load, so nothing at file level may call it (`local t = util.time()` at the top errors); call it in `toggles`, `options` and `run`.
 - Register with `registerRotation` only — it validates the definition and offers the rotation only when `specID` and `expansion` match the player. The profile runs while the player casts or channels; the cast system holds its sends until the cast allows it, except `cast.<spell>.whileCasting()` / `use.<item>.whileCasting()` (SimC's `use_while_casting`) and `cast.cancel.<spell>()` (stop your own cast, SimC's `interrupt_if`). A rotation that casts racials or uses trinkets itself (`cast.racial`, the race's own racial key, `use.slot(13/14)`, or running `module.Racial()` / `module.BasicTrinkets()`) takes them over from Base Options automatically: the loader reads it from the code (`profileLoader:handledByProfile`). A field it doesn't know is reported as a warning.
 - One game version per profile: `expansion` is a single flavour; a profile for another client is a separate file (e.g. `FeralCuteOne.lua` / `FeralCuteOne-MOP.lua`).
