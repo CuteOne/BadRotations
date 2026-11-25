@@ -272,11 +272,6 @@ end
 -- " [why]" for a debug line
 local function tag(why) return type(why) == "string" and (" [" .. why .. "]") or "" end
 
--- You stand behind thisUnit, out of its sight
-local function behindOf(thisUnit)
-    return unit.isBehind(thisUnit, "player") and not unit.facing(thisUnit, "player")
-end
-
 -- Your target is a live hostile within yards: you're going to fight it (a corpse you looted doesn't count)
 local function hostileTargetWithin(yards)
     return unit.valid("target") and not unit.deadOrGhost("target") and not unit.friend("target")
@@ -1258,7 +1253,7 @@ actionList.CatOpener = function()
     -- The first learned opener from the Cat Opener option on. A behind-only one waits (stealthWait),
     -- then gives way to the next; a learned pick that isn't castable yet is waited for, not swapped.
     if buff.prowl.exists() then
-        local behind = behindOf("target")
+        local behind = unit.isBehind("target")
         local passed
         for i = ui.value("Cat Opener"), #STEALTH_OPENERS do
             local key = STEALTH_OPENERS[i]
@@ -1287,7 +1282,7 @@ actionList.CatOpener = function()
     -- * Non-Stealth Opener
     -- Behind, Shred; in front, Rake (not on a bleed-immune mob, fodder or one dying within 6 sec),
     -- else Claw
-    local behindTarget = behindOf("target")
+    local behindTarget = unit.isBehind("target")
     -- In front, with a behind opener picked (any Cat Opener but Rake): the same time to step behind it as from Prowl
     if not behindTarget and spell.shred.known() and ui.value("Cat Opener") < #STEALTH_OPENERS - 1
         and stealthWait("Shred")
@@ -1326,7 +1321,7 @@ end -- End Action List - Cat Opener
 actionList.CatForm = function()
     local thisUnit = dyn5
     local ttd = unit.ttd(thisUnit)
-    local behind = behindOf(thisUnit)
+    local behind = unit.isBehind(thisUnit)
     local finish = spell.ferociousBite.kills(thisUnit)
 
     -- * Ferocious Bite
