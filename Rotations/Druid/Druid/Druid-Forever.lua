@@ -15,6 +15,79 @@ local debuff = debuff --[[@as BR.Forever.Druid.debuff]]
 local spell = spell --[[@as BR.Forever.Druid.spell]]
 local talent = talent --[[@as BR.Forever.Druid.talent]]
 
+-----------------
+--- Constants ---
+-----------------
+-- Feral Charge reaches from CHARGE_MIN to CHARGE_MAX yards
+local CHARGE_MIN, CHARGE_MAX = 8, 25
+-- Out of form for another buff, buffs are renewed early from this share of their duration left (buffShare)
+local BUFF_EARLY_SHARE = 0.5
+-- After leaving a form for a heal, Forms waits this long for the heal to go out (casterCast)
+local HEAL_SHIFT_HOLD = 1.5
+-- After a shift to Bear for a Bash, Forms leaves you in Bear this long (the shift's global cooldown and the Bash):
+-- it runs before the interrupts and would shift straight back to the toggle's form
+local BASH_SHIFT_HOLD = 2.5
+-- Caster DoTs spread to other enemies, up to MAX_DOTS of each
+local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
+-- Mana Use choices (ui.value)
+local MANA_CONSERVE, MANA_BURN = 1, 3
+-- Aquatic Form: no live hostile target within AQUATIC_TARGET + lead yards; lead is AQUATIC_LEAD to shift in, 0 to
+-- stay in (the gap stops flip-flopping)
+local AQUATIC_TARGET, AQUATIC_LEAD = 30, 5
+-- A Travel or Aquatic Form BR sent shows within this many seconds; one that shows without a send is yours
+local TRAVEL_SENT_WINDOW = 2
+-- The toggle's forms that have a shapeshift spell
+local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { key = "catForm", name = "Cat Form" },
+    moonkin = { key = "moonkinForm", name = "Moonkin Form" } }
+-- Stealth openers, in the Cat Opener option's order: the chosen one, else the next one learned, down to Claw.
+-- Ravage and Shred need you behind the target.
+local STEALTH_OPENERS = { "pounce", "ravage", "shred", "rake", "claw" }
+local STEALTH_OPENER_NAMES = { pounce = "Pounce", ravage = "Ravage", shred = "Shred", rake = "Rake", claw = "Claw" }
+local OPENS_BEHIND = { ravage = true, shred = true }
+-- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
+-- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
+--   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
+--                     60 and with Clearcasting 45, on every build.
+--   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
+--   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
+--   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
+local CAT_TUNING = {
+    zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
+    zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
+    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
+    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+}
+-- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
+--   ripCP             Rip on these combo points (no 5th)
+--   rakeLife          Rake on an enemy living longer than this
+--   biteCP            the fight-end Bite on these combo points
+--   bite              a mid-fight Bite { Energy, with Clearcasting, Rip seconds left }; nil: none
+--   builderEnergy     the paid builder at 5 combo points from this Energy
+--   switchCP          at most these combo points for a switch to Rake or Rip another (they go with the switch)
+--   spread            spread Rake in short pulls
+--   switchOnRip       switch only while this one has Rip, onto one living 12+ sec
+local CLEAVE_TUNING = {
+    [2] = {
+        zeroClaw  = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        zeroShred = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        oneBF     = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        twoClaw   = { ripCP = 3, rakeLife = 4, biteCP = 5, builderEnergy = 60, switchCP = 2 },
+        twoShred  = { ripCP = 4, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+    [3] = {
+        zeroClaw  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 30, 2 } },
+        zeroShred = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        oneBF     = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        twoClaw   = { ripCP = 3, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        twoShred  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+}
+-- Yards outside the nearest aggro radius at which Prowl goes up, and how near a neutral or tagged target first (see PreCombat)
+local PROWL_LEAD, PROWL_NEUTRAL = 1, 8
+-- Prowl before attacking: one the game didn't put up within this many seconds isn't sent again for that target
+local PROWL_RETRY = 1.5
+
 ---------------
 --- Toggles ---
 ---------------
@@ -155,79 +228,6 @@ local function options()
     section = ui.section("Druid Debug")
 end
 
------------------
---- Constants ---
------------------
--- Feral Charge reaches from CHARGE_MIN to CHARGE_MAX yards
-local CHARGE_MIN, CHARGE_MAX = 8, 25
--- Out of form for another buff, buffs are renewed early from this share of their duration left (buffShare)
-local BUFF_EARLY_SHARE = 0.5
--- After leaving a form for a heal, Forms waits this long for the heal to go out (casterCast)
-local HEAL_SHIFT_HOLD = 1.5
--- After a shift to Bear for a Bash, Forms leaves you in Bear this long (the shift's global cooldown and the Bash):
--- it runs before the interrupts and would shift straight back to the toggle's form
-local BASH_SHIFT_HOLD = 2.5
--- Caster DoTs spread to other enemies, up to MAX_DOTS of each
-local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
--- Mana Use choices (ui.value)
-local MANA_CONSERVE, MANA_BURN = 1, 3
--- Aquatic Form: no live hostile target within AQUATIC_TARGET + lead yards; lead is AQUATIC_LEAD to shift in, 0 to
--- stay in (the gap stops flip-flopping)
-local AQUATIC_TARGET, AQUATIC_LEAD = 30, 5
--- A Travel or Aquatic Form BR sent shows within this many seconds; one that shows without a send is yours
-local TRAVEL_SENT_WINDOW = 2
--- The toggle's forms that have a shapeshift spell
-local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { key = "catForm", name = "Cat Form" },
-    moonkin = { key = "moonkinForm", name = "Moonkin Form" } }
--- Stealth openers, in the Cat Opener option's order: the chosen one, else the next one learned, down to Claw.
--- Ravage and Shred need you behind the target.
-local STEALTH_OPENERS = { "pounce", "ravage", "shred", "rake", "claw" }
-local STEALTH_OPENER_NAMES = { pounce = "Pounce", ravage = "Ravage", shred = "Shred", rake = "Rake", claw = "Claw" }
-local OPENS_BEHIND = { ravage = true, shred = true }
--- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
--- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
---   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
---                     60 and with Clearcasting 45, on every build.
---   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
---   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
---   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
-local CAT_TUNING = {
-    zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
-    zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
-    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
-    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
-    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
-}
--- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
---   ripCP             Rip on these combo points (no 5th)
---   rakeLife          Rake on an enemy living longer than this
---   biteCP            the fight-end Bite on these combo points
---   bite              a mid-fight Bite { Energy, with Clearcasting, Rip seconds left }; nil: none
---   builderEnergy     the paid builder at 5 combo points from this Energy
---   switchCP          at most these combo points for a switch to Rake or Rip another (they go with the switch)
---   spread            spread Rake in short pulls
---   switchOnRip       switch only while this one has Rip, onto one living 12+ sec
-local CLEAVE_TUNING = {
-    [2] = {
-        zeroClaw  = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
-        zeroShred = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
-        oneBF     = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
-        twoClaw   = { ripCP = 3, rakeLife = 4, biteCP = 5, builderEnergy = 60, switchCP = 2 },
-        twoShred  = { ripCP = 4, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
-    },
-    [3] = {
-        zeroClaw  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 30, 2 } },
-        zeroShred = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
-        oneBF     = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
-        twoClaw   = { ripCP = 3, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
-        twoShred  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
-    },
-}
--- Yards outside the nearest aggro radius at which Prowl goes up, and how near a neutral or tagged target first (see PreCombat)
-local PROWL_LEAD, PROWL_NEUTRAL = 1, 8
--- Prowl before attacking: one the game didn't put up within this many seconds isn't sent again for that target
-local PROWL_RETRY = 1.5
-
 --------------
 --- Locals ---
 --------------
@@ -253,7 +253,7 @@ local switching = false -- the Cat list is running again on the enemy it just mo
 local travelling
 
 -----------------
---- Functions --- -- List all profile specific custom functions here
+--- Functions ---
 -----------------
 -- * Targets
 -- An enemy you may act on now: any, or only your target while targetOnly (out of combat or in Prowl)
