@@ -471,6 +471,28 @@ local function spendOnDamage(spellKey, thisUnit)
     return manaWhy
 end
 
+-- War Stomp (Tauren) right before a cast-time heal on yourself while something hits you: the heal then lands inside
+-- the 2 s stun, without pushback (module.RacialStun: needs an enemy within 8 yd attacking you)
+local function stunFirst() return unit.inCombat() and module.RacialStun() end
+
+-- Healing Touch may leave the form for thisUnit (any form, regardless of Energy/Rage; without the mana to shift back
+-- only at or below Emergency Below), and whether it is an emergency
+local function healingTouchLeaves(thisUnit)
+    local emergency = unit.hpAfterHeals(thisUnit) <= ui.value("Emergency Below")
+    local leaves = not (inForm or buff.moonkinForm.exists())
+        or unit.canLeaveFormFor(spell.healingTouch, freeHeal, emergency)
+    return leaves, emergency
+end
+
+-- A heal over time on thisUnit for Swiftmend to use, and no Regrowth on it yet
+local function hasHot(thisUnit) return buff.rejuvenation.exists(thisUnit) or buff.regrowth.exists(thisUnit) end
+local function noRegrowth(thisUnit) return not buff.regrowth.exists(thisUnit) end
+
+-- Rejuvenation is recast only once gone (a recast throws away its last tick; Bloom heals when it runs out)
+local function rejuvenationDue(thisUnit)
+    return not buff.rejuvenation.exists(thisUnit)
+end
+
 -- * Bear Form
 
 -- The Bear Form charge this character has: Forever's Feral Charge (Bear) once learned, else Feral Charge
@@ -754,12 +776,13 @@ end
 actionList.Buffs = function()
     -- Out of combat, resting too (the option picks who)
     if unit.inCombat() then return false end
-    -- Mark of the Wild
+    -- * Mark of the Wild
     if ui.checked("Mark of the Wild") then
         local markUnit = units.castOn("Mark of the Wild", needsMarkOfTheWild, cast.able.markOfTheWild)
         if markUnit and casterCast("markOfTheWild", markUnit, "Mark of the Wild" .. onName(markUnit)) then return true end
     end
-    -- Thorns: tanks first, where it does the most
+    -- * Thorns
+    -- Tanks first, where it does the most
     if ui.checked("Thorns") then
         local thornUnit = units.castOn("Thorns", needsThorns, cast.able.thorns, { roles = { "TANK" } })
         if thornUnit and casterCast("thorns", thornUnit, "Thorns" .. onName(thornUnit)) then return true end
@@ -771,9 +794,11 @@ end -- End Action List - Buffs
 -- Runs after Buffs, Defensive and Utility, so a buff or heal that needs Caster Form goes first; the
 -- toggle's form waits out the GCD and any cast so it doesn't shift in just before one of those leaves again.
 actionList.Forms = function()
-    -- Travelling mode: the travel forms only, never the toggle's form
+    -- * Travelling mode
+    -- The travel forms only, never the toggle's form
     if var.travelMode and not unit.inCombat() then return travelForms() end
-    -- Aquatic Form: only under water (breath bar up); keepAquatic below holds it while you swim on
+    -- * Aquatic Form
+    -- Only under water (breath bar up); keepAquatic below holds it while you swim on
     if not unit.inCombat() and aquaticSwim(AQUATIC_LEAD) and unit.breathBar() and cast.able.aquaticForm()
         and not buff.aquaticForm.exists() and not buff.prowl.exists() and unit.moving() and unit.movingTime() > 2
         and power.mana.affordable(cast.cost.aquaticForm(), shiftBackCost())
@@ -783,7 +808,7 @@ actionList.Forms = function()
         end
         if castTravelForm("aquaticForm", "Aquatic Form") then return true end
     end
-    -- Travel Form (the option)
+    -- * Travel Form (the option)
     if ui.checked("Travel Form") and not unit.inCombat() and not unit.mounted()
         and not unit.swimming() and not unit.falling() and cast.able.travelForm()
         and not buff.travelForm.exists() and not buff.prowl.exists()
@@ -794,7 +819,7 @@ actionList.Forms = function()
         end
         if castTravelForm("travelForm", "Travel Form") then return true end
     end
-    -- Form from the Forms toggle
+    -- * Form from the Forms toggle
     local keepAquatic = buff.aquaticForm.exists() and aquaticSwim(0)
     if keepAquatic or buff.travelForm.exists() or unit.gcd() > 0 or unit.isCasting("player") then return false end
     -- Just left a form for a heal that hasn't gone out yet: wait for it rather than shift straight back
@@ -805,7 +830,7 @@ actionList.Forms = function()
     end
     -- Out of combat with no enemy in aggro range, stay out of form while you still want a heal (no shift per heal)
     if not unit.inCombat() and not unit.anyInAggroRange() and healWanted() then return false end
-    -- Bear, Cat or Moonkin Form
+    -- * Bear, Cat or Moonkin Form
     local shape = SHAPE_FORMS[activeForm]
     if shape and cast.able[shape.key]() and not buff[shape.key].exists() then
         if cast[shape.key]() then
@@ -813,7 +838,7 @@ actionList.Forms = function()
             return true
         end
     end
-    -- Caster Form
+    -- * Caster Form
     if activeForm == "caster" and (buff.bearForm.exists() or buff.catForm.exists() or buff.moonkinForm.exists()) then
         if unit.cancelForm() then
             ui.debug("Casting Caster Form")
@@ -827,20 +852,21 @@ actionList.Defensive = function()
     if not ui.useDefensive() then return false end
     -- Grouped: your own heals with Self Heal In Group, or while no one else heals (no healer, or yours is dead or away)
     local inGroupOk = not unit.inGroup() or ui.checked("Self Heal In Group") or not unit.groupHealer()
-    -- Remove Curse
+    -- * Remove Curse
     if ui.checked("Remove Curse") and not unit.inCombat() then
         local cursed = units.castOn("Remove Curse", cast.dispel.removeCurse, cast.able.removeCurse)
         if cursed and casterCast("removeCurse", cursed, "Remove Curse" .. onName(cursed)) then return true end
     end
     if unit.inCombat() then
-        -- Barkskin
+        -- * Barkskin
         if ui.checked("Barkskin") and cast.able.barkskin() and unit.hp() <= ui.value("Barkskin") then
             if cast.barkskin() then
                 ui.debug("Casting Barkskin")
                 return true
             end
         end
-        -- Frenzied Regeneration (spends Rage, so only with some to spend)
+        -- * Frenzied Regeneration
+        -- Spends Rage, so only with some to spend
         if ui.checked("Frenzied Regeneration") and buff.bearForm.exists() and cast.able.frenziedRegeneration()
             and unit.hp() <= ui.value("Frenzied Regeneration") and rage >= 10
         then
@@ -849,7 +875,8 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Nature's Grasp: escape tool, the root breaks on damage (castable while shapeshifted)
+        -- * Nature's Grasp
+        -- Escape tool, the root breaks on damage (castable while shapeshifted)
         if ui.checked("Nature's Grasp") and cast.able.naturesGrasp() and not buff.naturesGrasp.exists("player")
             and unit.hp() <= ui.value("Nature's Grasp") and unit.chased(10)
         then
@@ -858,7 +885,8 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Dash: escape tool in Cat Form
+        -- * Dash
+        -- Escape tool in Cat Form
         if ui.checked("Dash") and buff.catForm.exists() and cast.able.dash() and not buff.dash.exists()
             and unit.hp() <= ui.value("Dash") and unit.chased(10)
         then
@@ -867,7 +895,8 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Entangling Roots (fleeing enemies): only already out of form, on a target that outlives the root and a
+        -- * Entangling Roots
+        -- Fleeing enemies; only already out of form, on a target that outlives the root and a
         -- Wrath, with a heal's mana kept. A mob running in fear (not the low-health flee) only with Forms on Auto.
         local loose = unit.isFleeing("target")
         if ui.checked("Entangling Roots") and not inForm and cast.able.entanglingRoots("target")
@@ -879,14 +908,15 @@ actionList.Defensive = function()
         then
             if casterCast("entanglingRoots", "target", "Entangling Roots", freeDPS) then return true end
         end
-        -- Bash (low health stun)
+        -- * Bash (low health stun)
         if ui.checked("Bash") and unit.hp() <= ui.value("Bash") and buff.bearForm.exists() and cast.able.bash(dyn5) then
             if cast.bash(dyn5) then
                 ui.debug("Casting Bash [Defensive]")
                 return true
             end
         end
-        -- Cower: in a group, when the mob you fight turns on you in Cat Form (that mob's threat: another one
+        -- * Cower
+        -- In a group, when the mob you fight turns on you in Cat Form (that mob's threat: another one
         -- on you isn't helped by cowering this one)
         if ui.checked("Cower") and unit.inGroup() and buff.catForm.exists() and cast.able.cower(dyn5)
             and unit.threatStatus(dyn5) >= 2 and unit.role("player") ~= "TANK" and unit.isTankInRange()
@@ -897,19 +927,12 @@ actionList.Defensive = function()
             end
         end
     end
-    -- Heals: you first, then the Heal Others pick (healOther) at the same thresholds, by health after the
+    -- * Heals
+    -- You first, then the Heal Others pick (healOther) at the same thresholds, by health after the
     -- heals already on their way (unit.hpAfterHeals): a heal about to land covers its gap
-    -- War Stomp (Tauren) right before a cast-time heal on yourself while something hits you: the heal then
-    -- lands inside the 2 s stun, without pushback (module.RacialStun: needs an enemy within 8 yd attacking you)
-    local function stunFirst() return unit.inCombat() and module.RacialStun() end
-    -- Healing Touch: the big heal, leaves any form regardless of Energy/Rage. Without the mana to shift back too, only at
+    -- * Healing Touch
+    -- The big heal, leaves any form regardless of Energy/Rage. Without the mana to shift back too, only at
     -- or below Emergency Below. Nature's Swiftness (off the GCD) makes it instant.
-    local function healingTouchLeaves(thisUnit)
-        local emergency = unit.hpAfterHeals(thisUnit) <= ui.value("Emergency Below")
-        local leaves = not (inForm or buff.moonkinForm.exists())
-            or unit.canLeaveFormFor(spell.healingTouch, freeHeal, emergency)
-        return leaves, emergency
-    end
     if ui.checked("Healing Touch") and not cast.current.healingTouch() then
         local selfLow = inGroupOk and unit.hpAfterHeals() <= ui.value("Healing Touch")
         local otherLow = healOther(nil, ui.value("Healing Touch")) ~= nil
@@ -936,11 +959,10 @@ actionList.Defensive = function()
             end
         end
     end
-    -- Swiftmend / Regrowth: leaves Cat or Bear Form only when Energy/Rage is low or the heal is free
+    -- * Swiftmend / Regrowth
+    -- Leaves Cat or Bear Form only when Energy/Rage is low or the heal is free
     if ui.checked("Regrowth") and (freeHeal or noShapeshiftPower) then
         local threshold = ui.value("Regrowth")
-        local function hasHot(thisUnit) return buff.rejuvenation.exists(thisUnit) or buff.regrowth.exists(thisUnit) end
-        local function noRegrowth(thisUnit) return not buff.regrowth.exists(thisUnit) end
         local regrowthNow = not cast.current.regrowth() and not unit.moving()
         if inGroupOk and unit.hpAfterHeals() <= threshold then -- you
             if cast.able.swiftmend("player") and hasHot("player") then
@@ -956,6 +978,7 @@ actionList.Defensive = function()
         other = regrowthNow and healOther("regrowth", threshold, noRegrowth)
         if other and casterCast("regrowth", other, "Regrowth" .. onName(other), freeHeal, false, true) then return true end
     end
+    -- * Healing Touch (out of combat)
     -- Out of combat and standing still, one Healing Touch at the Rejuvenation threshold instead (more health for the
     -- mana). While moving, Rejuvenation.
     if ui.checked("Healing Touch") and ui.checked("Rejuvenation") and not unit.inCombat() and not unit.moving()
@@ -967,13 +990,11 @@ actionList.Defensive = function()
         local other = healOther("healingTouch", ui.value("Rejuvenation"))
         if other and casterCast("healingTouch", other, "Healing Touch [Out of combat]" .. onName(other), freeHeal, false, true) then return true end
     end
-    -- Rejuvenation: in combat only when already out of Cat, Bear and Moonkin Form (too slow for two shifts). Recast
+    -- * Rejuvenation
+    -- In combat only when already out of Cat, Bear and Moonkin Form (too slow for two shifts). Recast
     -- only once gone (a recast throws away its last tick; Bloom heals when it runs out). Out of combat only on the
     -- move: standing still, the Healing Touch above heals more for the mana and waits for it. Not while saving
     -- mana for the form: back in it the fight ends sooner than the ticks heal.
-    local function rejuvenationDue(thisUnit)
-        return not buff.rejuvenation.exists(thisUnit)
-    end
     local rejuvenationNow = unit.inCombat() or unit.moving() or not ui.checked("Healing Touch")
     if ui.checked("Rejuvenation") and rejuvenationNow and not savingForForm
         and (not unit.inCombat() or not (inForm or buff.moonkinForm.exists()))
@@ -986,7 +1007,8 @@ actionList.Defensive = function()
         local other = healOther("rejuvenation", ui.value("Rejuvenation"), rejuvenationDue)
         if other and casterCast("rejuvenation", other, "Rejuvenation" .. onName(other), freeHeal, false, true) then return true end
     end
-    -- Cure Poison (Abolish Poison once learned): after the heals, so a form left for a heal casts the heal first. In
+    -- * Cure Poison
+    -- Abolish Poison once learned; after the heals, so a form left for a heal casts the heal first. In
     -- combat only while already out of Cat or Bear Form (it rides along with a heal, never costs its own shifts).
     if ui.checked("Cure Poison") and (not unit.inCombat() or not inForm) then
         if spell.abolishPoison.known() then
@@ -1003,7 +1025,8 @@ end -- End Action List - Defensive
 
 -- Action List - Utility: bringing group members back, taunts and crowd control
 actionList.Utility = function()
-    -- Revive (out of combat, 10 sec cast): the dead player the Revive option picks
+    -- * Revive (out of combat, 10 sec cast)
+    -- The dead player the Revive option picks
     if ui.checked("Revive") and not unit.inCombat() and not unit.moving() then
         local thisUnit = units.castOn("Revive", nil, cast.able.revive.dead, { self = false, dead = true })
         if thisUnit then
@@ -1016,7 +1039,8 @@ actionList.Utility = function()
         end
     end
     if not unit.inCombat() then return false end
-    -- Rebirth (in combat): the option's pick, tanks then healers first
+    -- * Rebirth (in combat)
+    -- The option's pick, tanks then healers first
     if ui.checked("Rebirth") and not unit.moving() then
         local thisUnit = units.castOn("Rebirth", nil, cast.able.rebirth.dead, { self = false, dead = true, roles = { "TANK", "HEALER" } })
         if thisUnit then
@@ -1028,7 +1052,8 @@ actionList.Utility = function()
             end
         end
     end
-    -- Growl: an enemy in melee range attacking someone else
+    -- * Growl
+    -- An enemy in melee range attacking someone else
     -- Growl, Challenging Roar and Hibernate go to mobs that aren't your target: not out of combat (targetOnly)
     if ui.checked("Growl") and not targetOnly and unit.inGroup() and buff.bearForm.exists() and cast.able.growl() then
         local thisUnit = enemies.first(enemies.yards5, unit.attackingOthers)
@@ -1037,7 +1062,8 @@ actionList.Utility = function()
             return true
         end
     end
-    -- Challenging Roar: several enemies around you attacking others
+    -- * Challenging Roar
+    -- Several enemies around you attacking others
     if ui.checked("Challenging Roar") and not targetOnly and unit.inGroup() and buff.bearForm.exists() and cast.able.challengingRoar()
         and enemies.count(enemies.yards10, unit.attackingOthers) >= ui.value("Challenging Roar")
     then
@@ -1046,7 +1072,8 @@ actionList.Utility = function()
             return true
         end
     end
-    -- Hibernate: a Beast or Dragonkin add while you fight your target (Caster/Moonkin Form only), not while one is
+    -- * Hibernate
+    -- A Beast or Dragonkin add while you fight your target (Caster/Moonkin Form only), not while one is
     -- still casting (its debuff isn't there yet)
     if ui.checked("Hibernate") and not targetOnly and not inForm and not unit.moving() and debuff.hibernate.count() == 0
         and not cast.current.hibernate() and #enemies.yards30 > 1
@@ -1065,7 +1092,8 @@ actionList.Interrupts = function()
     local thisUnit
     local inBear = buff.bearForm.exists()
     local interruptAt = ui.value("Interrupt At")
-    -- Feral Charge (Bear) - 8 to 25 yards
+    -- * Feral Charge (Bear)
+    -- 8 to 25 yards
     if ui.checked("Feral Charge - Int") and inBear then
         local chargeKey = bearChargeKey()
         if cast.able[chargeKey]() then
@@ -1080,7 +1108,7 @@ actionList.Interrupts = function()
             end
         end
     end
-    -- Bash
+    -- * Bash
     if ui.checked("Bash - Int") and (inBear or ui.checked("Bash - Shift to Bear")) and cd.bash.remain() == 0 then
         thisUnit = enemies.first(enemies.yards5f, function(thisUnit)
             return mayFight(thisUnit) and unit.interruptable(thisUnit, interruptAt) and (not inBear or cast.able.bash(thisUnit))
@@ -1104,14 +1132,16 @@ end -- End Action List - Interrupts
 
 -- Action List - Cooldowns
 actionList.Cooldowns = function()
-    -- Innervate (mana management, not gated by the Cooldown toggle)
+    -- * Innervate
+    -- Mana management, not gated by the Cooldown toggle
     if ui.checked("Innervate") and cast.able.innervate("player") and mana <= ui.value("Innervate") then
         if cast.innervate("player") then
             ui.debug("Casting Innervate")
             return true
         end
     end
-    -- Berserk (talent): in Cat or Bear Form, on a target worth it; in Bear Form also for 3+ enemies
+    -- * Berserk (talent)
+    -- In Cat or Bear Form, on a target worth it; in Bear Form also for 3+ enemies
     -- (Primal Bite hits 3 targets with no cooldown)
     if cast.able.berserk() and (buff.catForm.exists() or buff.bearForm.exists())
         and unit.exists(dyn5) and unit.distance(dyn5) < 5
@@ -1130,21 +1160,21 @@ end -- End Action List - Cooldowns
 actionList.BearOpener = function()
     if not buff.bearForm.exists() then return false end
     if not unit.valid("target") or unit.deadOrGhost("target") or unit.distance("target") >= 5 then return false end
-    -- Enrage
+    -- * Enrage
     if not buff.enrage.exists() and rage < 10 then
         if cast.opener.enrage() then
             ui.debug("Casting Enrage [Opener]")
             return true
         end
     end
-    -- Demoralizing Roar
+    -- * Demoralizing Roar
     if debuff.demoralizingRoar.refreshCount(10) > 0 then
         if cast.opener.demoralizingRoar.aoe(10) then
             ui.debug("Casting Demoralizing Roar [Opener]")
             return true
         end
     end
-    -- Maul
+    -- * Maul
     if cast.opener.maul("target") then
         ui.debug("Casting Maul [Opener]")
         return true
@@ -1153,7 +1183,8 @@ end -- End Action List - Bear Opener
 
 -- Action List - Bear Form
 actionList.BearForm = function()
-    -- Enrage: Rage when starved, below Lacerate's cost once it's known (the sim's); costs armor, so not at low health
+    -- * Enrage
+    -- Rage when starved, below Lacerate's cost once it's known (the sim's); costs armor, so not at low health
     if cast.able.enrage() and not buff.enrage.exists() and unit.hp() > 60
         and rage < (spell.lacerate.known() and cast.cost.lacerate() or 10)
     then
@@ -1163,14 +1194,16 @@ actionList.BearForm = function()
         end
     end
     local lacerateStacks = debuff.lacerate.stack(dyn5)
-    -- Primal Bite (talent): high threat on a 6 sec cooldown; Berserk makes it hit 3 targets with no cooldown
+    -- * Primal Bite (talent)
+    -- High threat on a 6 sec cooldown; Berserk makes it hit 3 targets with no cooldown
     if cast.able.primalBite(dyn5) then
         if cast.primalBite(dyn5) then
             ui.debug("Casting Primal Bite")
             return true
         end
     end
-    -- Demoralizing Roar: an AoE around the player (10 yards), when any enemy in reach needs it, not
+    -- * Demoralizing Roar
+    -- An AoE around the player (10 yards), when any enemy in reach needs it, not
     -- just the target. As an AoE cast it won't go off while a mob that isn't fighting us is in reach.
     if cast.able.demoralizingRoar.aoe(10) and debuff.demoralizingRoar.refreshCount(10) > 0 then
         if cast.demoralizingRoar.aoe(10) then
@@ -1178,7 +1211,8 @@ actionList.BearForm = function()
             return true
         end
     end
-    -- Swipe (hits 3): from 2 enemies once the target bleeds, anyone's bleed (Rend and Tear raises Swipe), else 3
+    -- * Swipe (hits 3)
+    -- From 2 enemies once the target bleeds, anyone's bleed (Rend and Tear raises Swipe), else 3
     -- (the sim's rule)
     if cast.able.swipe() and ui.useAOE(8, bleeding(dyn5) and 2 or 3) then
         if cast.swipe() then
@@ -1186,7 +1220,8 @@ actionList.BearForm = function()
             return true
         end
     end
-    -- Lacerate: a bleed (Rend and Tear) with high threat, and the filler for every global cooldown, 5 stacks or not
+    -- * Lacerate
+    -- A bleed (Rend and Tear) with high threat, and the filler for every global cooldown, 5 stacks or not
     -- (the sim's); stacking up starts only on a target that lives 6+ sec
     if cast.able.lacerate(dyn5) and (lacerateStacks > 0 or unit.ttd(dyn5) > 6)
         and not noBleeds(dyn5)
@@ -1196,7 +1231,8 @@ actionList.BearForm = function()
             return true
         end
     end
-    -- Maul: on the next swing, keeping Rage for Primal Bite when it's nearly ready, and with 3+ enemies for the Swipe
+    -- * Maul
+    -- On the next swing, keeping Rage for Primal Bite when it's nearly ready, and with 3+ enemies for the Swipe
     -- after it. From 10 Rage with 2+ enemies on two Feral Instinct or Blood Frenzy points, else 15 (the sim's).
     local reserve = (spell.primalBite.known() and cd.primalBite.remain() < 2) and 20 or 0
     local floor = (ui.useAOE(8, 2) and (talent.rank.feralInstinct >= 2 or talent.rank.bloodFrenzy >= 2)) and 10 or 15
@@ -1221,7 +1257,7 @@ actionList.CatOpener = function()
     end
     if unit.player("target") then return false end
 
-    -- Tiger's Fury before the opening hit
+    -- * Tiger's Fury before the opening hit
     if ui.checked("Tiger's Fury") and cast.able.tigersFury() and not buff.tigersFury.exists() then
         if cast.tigersFury() then
             ui.debug("Casting Tiger's Fury [Opener]")
@@ -1229,7 +1265,8 @@ actionList.CatOpener = function()
         end
     end
 
-    -- Stealth Opener: the first learned opener from the Cat Opener option on. A behind-only one waits (stealthWait),
+    -- * Stealth Opener
+    -- The first learned opener from the Cat Opener option on. A behind-only one waits (stealthWait),
     -- then gives way to the next; a learned pick that isn't castable yet is waited for, not swapped.
     if buff.prowl.exists() then
         local behind = behindOf("target")
@@ -1258,7 +1295,8 @@ actionList.CatOpener = function()
         return false
     end
 
-    -- Non-Stealth Opener: behind, Shred; in front, Rake (not on a bleed-immune mob, fodder or one dying within 6 sec),
+    -- * Non-Stealth Opener
+    -- Behind, Shred; in front, Rake (not on a bleed-immune mob, fodder or one dying within 6 sec),
     -- else Claw
     local behindTarget = behindOf("target")
     -- In front, with a behind opener picked (any Cat Opener but Rake): the same time to step behind it as from Prowl
@@ -1268,7 +1306,7 @@ actionList.CatOpener = function()
         var.openerHold = true
         return false
     end
-    -- Shred (from behind)
+    -- * Shred (from behind)
     if behindTarget and spell.shred.known() then
         if cast.able.shred("target") and cast.shred("target") then
             ui.debug("Casting Shred [Opener]")
@@ -1276,7 +1314,7 @@ actionList.CatOpener = function()
         end
         return openerWaits("shred")
     end
-    -- Rake (from the front)
+    -- * Rake (from the front)
     if spell.rake.known() and not noBleeds("target") and unit.ttd("target") > 6 then
         if cast.able.rake("target") and cast.rake("target") then
             ui.debug("Casting Rake [Opener]")
@@ -1284,7 +1322,7 @@ actionList.CatOpener = function()
         end
         return openerWaits("rake")
     end
-    -- Claw (fallback)
+    -- * Claw (fallback)
     if cast.able.claw("target") then
         if cast.claw("target") then
             ui.debug("Casting Claw [Opener]")
@@ -1302,14 +1340,16 @@ actionList.CatForm = function()
     local behind = behindOf(thisUnit)
     local finish = spell.ferociousBite.kills(thisUnit)
 
-    -- Ferocious Bite - Finish Him!
+    -- * Ferocious Bite
+    -- Finish Him!
     if finish and cast.able.ferociousBite(thisUnit) and energy >= 35 then
         if cast.ferociousBite(thisUnit) then
             ui.debug("Casting Ferocious Bite [Finish Him!]")
             return true
         end
     end
-    -- Tiger's Fury: +15% Physical damage (bleeds included) on cooldown; costs nothing
+    -- * Tiger's Fury
+    -- +15% Physical damage (bleeds included) on cooldown; costs nothing
     if ui.checked("Tiger's Fury") and cast.able.tigersFury() and not buff.tigersFury.exists() then
         if cast.tigersFury() then
             ui.debug("Casting Tiger's Fury")
@@ -1321,7 +1361,8 @@ actionList.CatForm = function()
     local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
     local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
     local tune = CAT_TUNING[build]
-    -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
+    -- * Shifting Power (talent)
+    -- 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
     -- the shift back's mana, and the option's share of max mana (so the next pull doesn't start empty)
     if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= 53 and not buff.clearcasting.exists()
         and power.mana.affordable(cast.cost.shiftingPower(),
@@ -1339,6 +1380,7 @@ actionList.CatForm = function()
     local bleedImmune = noBleeds(thisUnit)
     -- Fight left for a new Rip to pay off: 8 sec (the sim's), 6 while Rip is the only finisher
     local ripTime = spell.ferociousBite.known() and 8 or 6
+    -- * Ferocious Bite (fight end)
     -- Ferocious Bite spends all your Energy unless Predatory Discipline keeps it, so without the talent only at the end
     -- of the fight: in the last second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: CLEAVE_TUNING)
     -- and at most 55 Energy (more goes on a builder first)
@@ -1352,7 +1394,8 @@ actionList.CatForm = function()
             return true
         end
     end
-    -- Cleave: move to another enemy in the pack for its Rake (or Rip) when the sim would (cleaveSwitch); the switch
+    -- * Cleave
+    -- Move to another enemy in the pack for its Rake (or Rip) when the sim would (cleaveSwitch); the switch
     -- holds next ticks (var.cleavePick) and the list runs again on it now
     if cl and not switching then
         local other = cleaveSwitch(thisUnit, cl, ttd)
@@ -1366,6 +1409,7 @@ actionList.CatForm = function()
             return acted
         end
     end
+    -- * Ferocious Bite (Predatory Discipline)
     -- With Predatory Discipline, Bite mid-fight while Rip has time left, at the sim's Energy for your talents and
     -- combo points (CAT_TUNING). Builders pool for it meanwhile. In a cleave, only on the builds the sim Bites
     -- with there (CLEAVE_TUNING's bite).
@@ -1390,13 +1434,15 @@ actionList.CatForm = function()
         end
         poolForBite = true
     end
-    -- Clearcasting: the free hit goes on Shred, ahead of the bleeds and even while pooling for a Bite (the sim's order)
+    -- * Clearcasting
+    -- The free hit goes on Shred, ahead of the bleeds and even while pooling for a Bite (the sim's order)
     if freeDPS and behind and cast.able.shred(thisUnit) then
         if cast.shred(thisUnit) then
             ui.debug("Casting Shred [Clearcasting]")
             return true
         end
     end
+    -- * Rip
     -- Rip once it's gone (a recast throws the ticks left away), at 4 combo points: Forever counts attack power for 4 at
     -- most. Without Blood Frenzy, or on two points with Shifting Power, a 5th is built first when one more builder and
     -- Rip fit in the Energy plus a tick (the sim's). In a cleave at CLEAVE_TUNING's combo points, no 5th.
@@ -1410,6 +1456,7 @@ actionList.CatForm = function()
             return true
         end
     end
+    -- * Rip (hold the combo points)
     -- Before Ferocious Bite Rip is the only finisher: with its last tick due, hold the combo points for the
     -- recast rather than build past 5 (not near the Energy cap, which the wait would waste)
     if comboPoints == 5 and not spell.ferociousBite.known() and ttd > ripTime + 2 and energy < 80
@@ -1426,7 +1473,8 @@ actionList.CatForm = function()
             return true
         end
     end
-    -- Rake: keep a bleed up on anything that lives long enough (Rend and Tear: 6 sec, in a cleave CLEAVE_TUNING's rakeLife);
+    -- * Rake
+    -- Keep a bleed up on anything that lives long enough (Rend and Tear: 6 sec, in a cleave CLEAVE_TUNING's rakeLife);
     -- recast once it's gone (see Rip)
     if cast.able.rake(thisUnit) and not debuff.rake.exists(thisUnit) and ttd > (cl and cl.rakeLife or 6) and not bleedImmune then
         if cast.rake(thisUnit) then
@@ -1435,14 +1483,15 @@ actionList.CatForm = function()
         end
     end
     if poolForBite then return false end -- Energy kept for the Predatory Discipline Bite
-    -- Swipe (multi-target)
+    -- * Swipe (multi-target)
     if cast.able.swipeCat() and ui.useAOE(8, 3) then
         if cast.swipeCat() then
             ui.debug("Casting Swipe")
             return true
         end
     end
-    -- The paid builder: Claw without Shredding Attacks (clawBuilds), else Shred from behind; held to pool Energy once
+    -- * The paid builder
+    -- Claw without Shredding Attacks (clawBuilds), else Shred from behind; held to pool Energy once
     -- the combo points are nearly there (paidBuilderFits; in a cleave only at 5, below CLEAVE_TUNING's Energy)
     if paidBuilderFits(comboPoints, tune, cl) then
         if clawBuilds and cast.able.claw(thisUnit) then
@@ -1458,6 +1507,7 @@ actionList.CatForm = function()
             end
         end
     end
+    -- * Claw (in front)
     -- Claw where Shred can't land (in front of the target), once there's the Energy Shred would cost (the sim's)
     if not clawBuilds and not behind and energy >= cast.cost.shred() and cast.able.claw(thisUnit) then
         if cast.claw(thisUnit) then
@@ -1472,7 +1522,8 @@ actionList.CasterForm = function()
     -- Left Bear or Cat for your target (out of reach or fleeing): every spell at it, never BR's own pick
     local thisUnit = var.rangeTarget and "target" or dyn30
     local ttd = unit.ttd(thisUnit)
-    -- Hurricane: no cooldown on Forever; channel it into a pack. Not while finishing your target from range (it lands
+    -- * Hurricane
+    -- No cooldown on Forever; channel it into a pack. Not while finishing your target from range (it lands
     -- where the most enemies are, fighting or not)
     local why = ui.checked("Hurricane") and not var.rangeTarget and not unit.moving() and spendOnDamage("hurricane", thisUnit)
     if why and cast.able.hurricane.ground(8, ui.value("Hurricane")) then
@@ -1481,7 +1532,8 @@ actionList.CasterForm = function()
             return true
         end
     end
-    -- Moonfire: 12 sec DoT, where it pays off, or while moving; recast only once gone
+    -- * Moonfire
+    -- 12 sec DoT, where it pays off, or while moving; recast only once gone
     if cast.able.moonfire(thisUnit) and not debuff.moonfire.exists(thisUnit) and (ttd > 9 or unit.moving()) then
         why = spendOnDamage("moonfire", thisUnit)
         if why and cast.moonfire(thisUnit) then
@@ -1489,7 +1541,8 @@ actionList.CasterForm = function()
             return true
         end
     end
-    -- Insect Swarm (talent), recast once it's gone (see Moonfire)
+    -- * Insect Swarm
+    -- Talent; recast once it's gone (see Moonfire)
     if cast.able.insectSwarm(thisUnit) and not debuff.insectSwarm.exists(thisUnit) and (ttd > 9 or unit.moving()) then
         why = spendOnDamage("insectSwarm", thisUnit)
         if why and cast.insectSwarm(thisUnit) then
@@ -1497,6 +1550,7 @@ actionList.CasterForm = function()
             return true
         end
     end
+    -- * Moonfire and Insect Swarm (other enemies)
     -- Moonfire and Insect Swarm on other enemies fighting you, up to MAX_DOTS of each (the sim's multidot)
     if not targetOnly and not var.rangeTarget then
         for _, key in ipairs(SPREAD_DOTS) do
@@ -1511,7 +1565,8 @@ actionList.CasterForm = function()
         end
     end
     if unit.moving() then return false end
-    -- Starfire: the main nuke. Wrath first to build Eclipse when it has no charges (Eclipse talent),
+    -- * Starfire
+    -- The main nuke. Wrath first to build Eclipse when it has no charges (Eclipse talent),
     -- and Starfire straight away with Eclipse or Clearcasting (which Wrath can't spend).
     local starfireTime = cast.time.starfire() -- the game's: Improved Starfire, Eclipse ranks and haste included
     -- A Starfire already casting takes the last Eclipse stack, so another one queued behind it builds first (the sim's guard)
@@ -1524,6 +1579,7 @@ actionList.CasterForm = function()
             return true
         end
     end
+    -- * Moonfire (finish)
     -- A target that dies before Wrath would land: finish it with instant Moonfire (not while yours ticks on it), else
     -- start nothing. ttd 999 is unknown, not dying.
     if ttd < 999 and ttd < cast.time.wrath() + 0.2 then
@@ -1535,7 +1591,8 @@ actionList.CasterForm = function()
         end
         return false
     end
-    -- Wrath: Eclipse builder and filler (cheap 2 sec cast, also when Starfire wouldn't land in time)
+    -- * Wrath
+    -- Eclipse builder and filler (cheap 2 sec cast, also when Starfire wouldn't land in time)
     if cast.able.wrath(thisUnit) then
         why = spendOnDamage("wrath", thisUnit)
         if why and cast.wrath(thisUnit) then
@@ -1549,6 +1606,7 @@ end -- End Action List - Caster Form
 actionList.PreCombat = function()
     if unit.inCombat() or unit.flying() or unit.mounted() then return false end
     if buff.prowl.exists() then var.prowlBeforeAttack = nil end -- it went up: a later one is a new try
+    -- * Prowl (before attack)
     -- Cat Form, not stealthed yet, Prowl toggle on
     local canProwl = not (buff.prowl.exists() or buff.shadowmeld.exists()) and ui.mode.prowl == 1 and buff.catForm.exists()
     if canProwl and cast.able.prowl("player") and prowlBeforeAttack() then
@@ -1564,6 +1622,7 @@ actionList.PreCombat = function()
     -- The opener waits for that Prowl to show (up to PROWL_RETRY): the buff shows a moment after the send
     local sent = var.prowlBeforeAttack
     if canProwl and sent and sent.guid == unit.guid("target") and util.time() - sent.at <= PROWL_RETRY then return true end
+    -- * Prowl (precombat)
     -- Prowl just before a hostile mob you're closing on would notice you: PROWL_LEAD yards outside its aggro radius
     -- (Prowl slows you). Neutral and tagged targets: prowlForQuietTarget.
     if canProwl and cast.able.prowl("player") and not unit.resting()
@@ -1578,7 +1637,8 @@ actionList.PreCombat = function()
     local thisDistance = unit.distance("target") or 99
     -- Out of form while Cat Form will Prowl: no pull from Caster Form, the shift to Cat and Prowl go first
     local prowlFirst = not inForm and activeForm == "cat" and ui.mode.prowl == 1 and spell.prowl.known()
-    -- Faerie Fire Pull: brings the target to you with the debuff already up (Bear or Caster Form)
+    -- * Faerie Fire Pull
+    -- Brings the target to you with the debuff already up (Bear or Caster Form)
     if ui.checked("Faerie Fire Pull") and (buff.bearForm.exists() or not (inForm or prowlFirst)) and not buff.prowl.exists()
         and thisDistance < 30 and unit.enemy("target") and unit.readyToFight() and not unit.fodder("target")
         and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
@@ -1588,7 +1648,8 @@ actionList.PreCombat = function()
             return true
         end
     end
-    -- Pull from range before shifting: Starfire for a Caster/Moonkin player once learned, else Wrath
+    -- * Pull from range before shifting
+    -- Starfire for a Caster/Moonkin player once learned, else Wrath
     if not unit.moving() and not inForm and not prowlFirst and thisDistance < 30 then
         if (activeForm == "caster" or activeForm == "moonkin") and cast.able.starfire("target") and not cast.current.starfire() then
             if cast.starfire("target") then
@@ -1605,27 +1666,27 @@ actionList.PreCombat = function()
     end
     if bearChargeEngage(" [Precombat]") then return true end
     if thisDistance < 5 then
-        -- Cat Opener (Stealth + Non-Stealth)
+        -- * Cat Opener (Stealth + Non-Stealth)
         if actionList.CatOpener() then return true end
-        -- Bear Opener
+        -- * Bear Opener
         if ui.checked("Bear Opener") and actionList.BearOpener() then return true end
-        -- Bear Form
+        -- * Bear Form
         if activeForm == "bear" and buff.bearForm.exists() then
-            -- Enrage
+            -- * Enrage
             if cast.able.enrage() and not buff.enrage.exists() and rage < 10 then
                 if cast.enrage() then
                     ui.debug("Casting Enrage [Precombat]")
                     return true
                 end
             end
-            -- Swipe
+            -- * Swipe
             if cast.able.swipe() and ui.useAOE(8, 3) then
                 if cast.swipe() then
                     ui.debug("Casting Swipe [Precombat]")
                     return true
                 end
             end
-            -- Maul
+            -- * Maul
             if cast.able.maul("target") and (ui.useST(8, 3) or not spell.swipe.known()) then
                 if cast.maul("target") then
                     ui.debug("Casting Maul [Precombat]")
@@ -1633,6 +1694,7 @@ actionList.PreCombat = function()
                 end
             end
         end
+        -- * Auto Attack
         -- Auto Attack (do not break Prowl); when unit.startAttack() sends nothing, the rotation goes on
         if not buff.prowl.exists() and not prowlFirst and not cast.auto.autoAttack() and not unit.deadOrGhost("target")
             and unit.startAttack()
@@ -1650,6 +1712,7 @@ actionList.Combat = function()
         return false
     end
     local inMelee = unit.exists(dyn5) and unit.distance(dyn5) < 5
+    -- * Auto Attack
     -- Start Attack (do not break Prowl) on the melee pick, your target or not
     if not buff.prowl.exists() and unit.exists(dyn5) and not unit.deadOrGhost(dyn5)
         and unit.startAttack(dyn5)
@@ -1657,6 +1720,7 @@ actionList.Combat = function()
         ui.debug("Casting Auto Attack")
         return true
     end
+    -- * Auto Attack (no mana to shift)
     -- Out of the toggle's Cat or Bear Form without the mana to shift back: swing at the target while the mana comes back
     local formKey = (activeForm == "cat" and "catForm") or (activeForm == "bear" and "bearForm") or nil
     local swingAt = unit.exists(dyn5) and dyn5
@@ -1668,24 +1732,26 @@ actionList.Combat = function()
         ui.debug("Casting Auto Attack [no mana to shift]")
         return true
     end
-    -- Call Action List - Interrupts
+    -- * Call Action List - Interrupts
     if actionList.Interrupts() then return true end
-    -- Call Action List - Cooldowns
+    -- * Call Action List - Cooldowns
     if actionList.Cooldowns() then return true end
-    -- Feral Charge (Cat): leap behind the target (its own spell: the talent's ID is the Bear charge)
+    -- * Feral Charge (Cat)
+    -- Leap behind the target (its own spell: the talent's ID is the Bear charge)
     if catChargeReady("target") then
         if cast.feralChargeCat("target") then
             ui.debug("Casting Feral Charge (Cat)")
             return true
         end
     end
-    -- Feral Charge (Bear) to engage
+    -- * Feral Charge (Bear) to engage
     if bearChargeEngage("") then return true end
     -- Fodder: the auto attack above takes it, no Energy or Rage on it. Only when it's your target: auto attack swings
     -- at your target, so fodder BR picked beside it gets the form's list
     local targetFodder = unit.fodder("target")
     local meleeFodder = inMelee and unit.fodder(dyn5) and unit.isUnit(dyn5, "target")
-    -- Cat Opener out of Prowl: the first hit on a new target, ahead of Faerie Fire (see openerPending)
+    -- * Cat Opener out of Prowl
+    -- The first hit on a new target, ahead of Faerie Fire (see openerPending)
     if activeForm == "cat" and buff.catForm.exists() and inMelee and not targetFodder and not buff.prowl.exists() and openerPending() then
         if actionList.CatOpener() then
             var.openedGUID = unit.guid("target")
@@ -1693,7 +1759,8 @@ actionList.Combat = function()
         end
         if var.openerHold then return true end
     end
-    -- Faerie Fire: any form on Forever, anyone's counts. Target only; in Cat/Bear above the mana reserve (heals and
+    -- * Faerie Fire
+    -- Any form on Forever, anyone's counts. Target only; in Cat/Bear above the mana reserve (heals and
     -- shifting back need it), and not while saving mana for the form. Never from Prowl or on fodder.
     if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not savingForForm
         and not buff.prowl.exists()
@@ -1704,11 +1771,12 @@ actionList.Combat = function()
             return true
         end
     end
-    -- Call Action List - Bear Form
+    -- * Call Action List - Bear Form
     if activeForm == "bear" and buff.bearForm.exists() and inMelee and not meleeFodder then
         if ui.checked("Bear Opener") and actionList.BearOpener() then return true end
         if actionList.BearForm() then return true end
-        -- Faerie Fire filler: when the Bear list had nothing to do, the other enemies Swipe hits (lower
+        -- * Faerie Fire filler
+        -- When the Bear list had nothing to do, the other enemies Swipe hits (lower
         -- armor means more Swipe damage and threat), above the mana reserve
         if ui.checked("Faerie Fire") and mana >= ui.value("Faerie Fire") and spell.swipe.known() and #enemies.yards8 > 1 then
             local thisUnit = enemies.first(enemies.yards8, faerieFireFiller)
@@ -1718,7 +1786,7 @@ actionList.Combat = function()
             end
         end
     end
-    -- Call Action List - Cat Form
+    -- * Call Action List - Cat Form
     if activeForm == "cat" and buff.catForm.exists() and inMelee and not meleeFodder then
         -- While prowled only the Cat Opener runs, on your target, so you keep Prowl until the opener's hit
         if buff.prowl.exists() then
@@ -1727,7 +1795,7 @@ actionList.Combat = function()
         end
         if actionList.CatForm() then return true end
     end
-    -- Call Action List - Caster Form (and Moonkin Form)
+    -- * Call Action List - Caster Form (and Moonkin Form)
     if (activeForm == "caster" or activeForm == "moonkin") and not inForm then
         if actionList.CasterForm() then return true end
     end
