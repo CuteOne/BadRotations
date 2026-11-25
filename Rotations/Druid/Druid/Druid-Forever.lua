@@ -351,6 +351,18 @@ local function hibernateTarget(thisUnit)
         and unit.isTanking(thisUnit) and cast.able.hibernate(thisUnit)
 end
 
+-- Caster DoTs spread to other enemies, up to MAX_DOTS of each
+local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
+
+-- Another enemy fighting you without your DoT that lives long enough for it, and isn't asleep or otherwise controlled
+-- (damage would break it)
+local function dotSpreadTarget(key, thisUnit)
+    return not unit.isUnit(thisUnit, "target") and unit.isTanking(thisUnit) and not unit.fodder(thisUnit)
+        and unit.ttd(thisUnit) > 9 and not debuff[key].exists(thisUnit)
+        and not debuff.hibernate.exists(thisUnit, "any") and not unit.crowdControlled(thisUnit)
+        and cast.able[key](thisUnit)
+end
+
 -- Mana Use choices (ui.value)
 local MANA_CONSERVE, MANA_BURN = 1, 3
 
@@ -1318,6 +1330,19 @@ actionList.CasterForm = function()
         if why and cast.insectSwarm(thisUnit) then
             ui.debug("Casting Insect Swarm" .. tag(why))
             return true
+        end
+    end
+    -- Moonfire and Insect Swarm on other enemies fighting you, up to MAX_DOTS of each (the sim's multidot)
+    if not targetOnly and not var.rangeTarget then
+        for _, key in ipairs(SPREAD_DOTS) do
+            if debuff[key].count() < MAX_DOTS then
+                local other = enemies.first(enemies.yards30, function(u) return dotSpreadTarget(key, u) end)
+                why = other and spendOnDamage(key, other)
+                if why and cast[key](other) then
+                    ui.debug("Casting " .. spell[key].name() .. onName(other) .. tag(why))
+                    return true
+                end
+            end
         end
     end
     if unit.moving() then return false end
