@@ -1,11 +1,3 @@
--- Editor types: the keys of TBC Shaman's spell lists (written by Types/generate.lua)
-local buff = buff --[[@as BR.TBC.Shaman.buff]]
-local cast = cast --[[@as BR.TBC.Shaman.cast]]
-local debuff = debuff --[[@as BR.TBC.Shaman.debuff]]
-local imbues = imbues --[[@as BR.TBC.Shaman.imbues]]
-local spell = spell --[[@as BR.TBC.Shaman.spell]]
-local totem = totem --[[@as BR.TBC.Shaman.totem]]
-
 -- A Shaman profile for TBC that plays at every level, from 1 to 70. It goes by the spells the
 -- character knows (TBC reads no talent tree): a level 1 Shaman bolts and melees with Rockbiter,
 -- totems, shocks and imbues join as they're learned, and the talent spells (Stormstrike,
@@ -16,10 +8,27 @@ local totem = totem --[[@as BR.TBC.Shaman.totem]]
 -- Style (toggle): Melee (Enhancement and leveling) or Caster (Elemental); Auto picks Caster once
 -- Elemental Mastery or Totem of Wrath is known, Melee otherwise.
 
+-- Editor types: the keys of TBC Shaman's spell lists (written by Types/generate.lua)
+local buff = buff --[[@as BR.TBC.Shaman.buff]]
+local cast = cast --[[@as BR.TBC.Shaman.cast]]
+local debuff = debuff --[[@as BR.TBC.Shaman.debuff]]
+local imbues = imbues --[[@as BR.TBC.Shaman.imbues]]
+local spell = spell --[[@as BR.TBC.Shaman.spell]]
+local totem = totem --[[@as BR.TBC.Shaman.totem]]
+
+-----------------
+--- Constants ---
+-----------------
 -- The imbue dropdowns' choices, in order (ui.value gives the position)
 local IMBUE_CHOICES = { "Auto", "Windfury", "Flametongue", "Frostbrand", "Rockbiter", "None" }
 -- Mana Use choices (ui.value gives the position)
 local MANA_CONSERVE, MANA_BALANCED, MANA_BURN = 1, 2, 3
+
+-- Imbue option choices -> their spell keys
+local IMBUE_KEYS = { Windfury = "windfuryWeapon", Flametongue = "flametongueWeapon",
+    Frostbrand = "frostbrandWeapon", Rockbiter = "rockbiterWeapon" }
+-- Seconds a hit pushes a Lightning Bolt back (measured; weavePays)
+local PUSHBACK = 0.5
 
 ---------------
 --- Toggles ---
@@ -122,13 +131,7 @@ end
 --- Locals ---
 --------------
 local melee -- Style: true for Melee, false for Caster
--- The enemy the combat lines act on: BR's pick within 30 yd, which is your target whenever it can take the
--- spell (Bot Options > Targeting decides the rest). Aiming at "target" by name left the rotation idle with
--- the target dead and another mob hitting you (2026-10-26: 4-5 s twice). In front of you or not
--- (units.dyn30AOE): a mob attacking from behind left the in-front pick empty, so no totem, shield or auto
--- attack went out until you turned (2026-11-01: a Moonstalker, 6 s; the same at fight starts on Forever,
--- 2026-10-13). Spells that need facing it are still refused by BR's facing check.
-local enemy
+local enemy -- BR's pick within 30 yd, in front of you or not (units.dyn30AOE): your target whenever it can take the spell
 local actionList = {}
 
 -----------------
@@ -140,8 +143,7 @@ local function healCost()
     return cast.cost.healingWave()
 end
 
--- Nothing in this fight threatens you (unit.unthreatened: health 60%+, one enemy at most on you, and you're winning;
--- the tester's idea, 2026-10-26)
+-- Nothing in this fight threatens you (unit.unthreatened: health 60%+, one enemy at most on you, and you're winning)
 local function unthreatened()
     return enemy ~= nil and unit.unthreatened(enemy)
 end
@@ -151,13 +153,10 @@ local function safe()
     return ui.value("Mana Use") == MANA_BURN and unthreatened()
 end
 
--- Mana may go on damage beyond the pull and Lightning Shield (shocks, woven bolts), by Mana Use.
--- Conserve: only above Conserve Above, or when the fight is going badly. Over levels 1-11 (204 fights,
--- 2026-10-28) a fight cost ~130 mana against ~3 mana a second regenerated between pulls: a woven bolt
--- saves ~1.4 s of fight for ~7.6 s of regen, an Earth Shock ~2.3 s for ~15 s, while swings are free.
--- threshold: the Balanced / Burn mana percent for this spending. Returns the rule that allowed it ("mana
--- 84%", "losing: ...", "safe"; shown in the cast's debug line, 2026-10-28: Conserve still spent ~140 mana a
--- fight and the logs couldn't say why), or nil
+-- Mana may go on damage beyond the pull and Lightning Shield (shocks, woven bolts), by Mana Use. Conserve: only above
+-- Conserve Above, or when the fight is going badly (swings are free; a woven bolt costs several times the fight time it
+-- saves in regen). threshold: the Balanced / Burn mana percent for this spending. Returns the rule that allowed it
+-- ("mana 84%", "losing: ...", "safe"; shown in the cast's debug line), or nil
 local function spendOnDamage(threshold)
     local percent = power.mana.percent()
     local manaWhy = ("mana %d%%"):format(percent)
@@ -175,9 +174,7 @@ end
 
 -- A Lightning Bolt woven in melee pays: it hits for more than the swings it costs. The cast's end restarts the
 -- swing (TBC), so the next swing comes the cast (and the time since the last swing) later: that many swings'
--- worth of weapon damage is lost. Hit while casting, the cast is pushed back about 0.5 s (2026-11-01: two hits,
--- a 2.0 s bolt took 3.07 s). At level 13 a rank 2 bolt (~30) lost about as much as it hit for (~27).
-local PUSHBACK = 0.5
+-- worth of weapon damage is lost. Hit while casting, the cast is pushed back about 0.5 s (measured).
 local function weavePays()
     local bolt = spell.lightningBolt.amount()
     local _, speed = unit.swing()
@@ -198,8 +195,7 @@ end
 
 -- Totems are worth their mana: 2+ enemies are on you, or the target has over half its health left and
 -- the fight should last long enough. A totem dropped in a fight's last seconds buys nothing and is left
--- standing to pull the next mob that wanders by (2026-10-26: a Stoneskin dropped 2 s before the kill
--- aggroed a passing Blood Elf Scout after the player had run off; no Totemic Call before level 30).
+-- standing to pull the next mob that wanders by (no Totemic Call before level 30).
 local function totemsWorthIt()
     if #enemies.yards8 >= 2 then return true end
     return unit.hp(enemy) > 50 and unit.fightLength(enemy) >= ui.value("Totem Fight Length")
@@ -212,8 +208,6 @@ local function needsTotem(element)
 end
 
 -- Imbues: the spell key and imbue list for an option choice on this hand ("Auto" picks the best known)
-local IMBUE_KEYS = { Windfury = "windfuryWeapon", Flametongue = "flametongueWeapon",
-    Frostbrand = "frostbrandWeapon", Rockbiter = "rockbiterWeapon" }
 local function imbueFor(choice, offHand)
     if choice == "None" then return nil end
     if choice ~= "Auto" then return IMBUE_KEYS[choice] end
@@ -290,7 +284,7 @@ actionList.Defensive = function()
     if not ui.useDefensive() then return false end
     local hp = unit.hp()
     -- Heals go by health after the heals already on their way: a Healing Wave about to land is the heal
-    -- for this gap (2026-11-01: a potion and a second wave sent 0.16 s before the first landed)
+    -- for this gap
     local healedHp = unit.hpAfterHeals()
     -- Heals cast at the rank the missing health needs (BR learns what each rank heals for): the top rank
     -- on a small gap was mana thrown away as overhealing
@@ -299,18 +293,22 @@ actionList.Defensive = function()
         local onMe = #enemies.yards8
         -- Nature's Swiftness → instant Healing Wave
         if ui.checked("Nature's Swiftness") and healedHp <= ui.value("Nature's Swiftness") then
+            -- * Healing Wave
             if buff.naturesSwiftness.exists() then
                 if cast.healingWave("player") then ui.debug("Casting Healing Wave [Nature's Swiftness]") return true end
             elseif cast.naturesSwiftness() then ui.debug("Casting Nature's Swiftness") return true end
         end
-        -- Shamanistic Rage (health or mana)
+        -- * Shamanistic Rage
+        -- For health or mana
         if ui.checked("Shamanistic Rage") and (hp <= ui.value("Shamanistic Rage") or power.mana.percent() < 30) then
             if cast.shamanisticRage() then ui.debug("Casting Shamanistic Rage") return true end
         end
+        -- * Stoneclaw Totem
         -- Stoneclaw Totem draws the mobs off you
         if ui.checked("Stoneclaw Totem") and hp <= ui.value("Stoneclaw Totem") and onMe >= 2 then
             if cast.stoneclawTotem() then ui.debug("Casting Stoneclaw Totem") return true end
         end
+        -- * Earth Elemental Totem
         -- Earth Elemental when it's going badly
         if ui.checked("Earth Elemental Totem") and hp < 30 and onMe >= 2 then
             if cast.earthElementalTotem() then ui.debug("Casting Earth Elemental Totem [Defensive]") return true end
@@ -319,20 +317,24 @@ actionList.Defensive = function()
         if ui.checked("Healing Wave") and healedHp <= ui.value("Healing Wave") and not unit.moving()
             and not (unit.ttd(enemy) < 3 and healedHp > 20)
         then
+            -- * Lesser Healing Wave
             if spell.lesserHealingWave.known() then
                 if cast.lesserHealingWave.forAmount(missing)("player") then ui.debug("Casting Lesser Healing Wave") return true end
             elseif cast.healingWave.forAmount(missing)("player") then ui.debug("Casting Healing Wave") return true end
         end
     else
+        -- * Healing Wave
         -- Top up after a fight
         if ui.checked("Out of Combat Healing") and healedHp <= ui.value("Out of Combat Healing") and not unit.moving() then
             if cast.healingWave.forAmount(missing)("player") then ui.debug("Casting Healing Wave [Out of Combat]") return true end
         end
     end
+    -- * Cure Poison
     -- Cures
     if ui.checked("Cure Poison") and cast.dispel.curePoison("player") then
         if cast.curePoison("player") then ui.debug("Casting Cure Poison") return true end
     end
+    -- * Cure Disease
     if ui.checked("Cure Disease") and cast.dispel.cureDisease("player") then
         if cast.cureDisease("player") then ui.debug("Casting Cure Disease") return true end
     end
@@ -343,6 +345,7 @@ actionList.Interrupt = function()
     if not ui.useInterrupt() or not ui.checked("Earth Shock - Int") then return false end
     for i = 1, #enemies.yards20 do
         local thisUnit = enemies.yards20[i]
+        -- * Earth Shock
         if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
             local earthShock = ui.checked("Interrupt with Rank 1") and cast.earthShock.rank(1) or cast.earthShock
             if earthShock(thisUnit) then ui.debug("Casting Earth Shock [Interrupt]") return true end
@@ -354,6 +357,7 @@ end
 actionList.Cooldown = function()
     if not ui.useCDs() then return false end
     if ui.checked("Bloodlust / Heroism") and unit.inGroup() then
+        -- * Heroism
         if spell.heroism.known() then
             if cast.heroism() then ui.debug("Casting Heroism") return true end
         elseif cast.bloodlust() then ui.debug("Casting Bloodlust") return true end
@@ -373,7 +377,7 @@ actionList.Totems = function()
         if not spell.magmaTotem.known() and cast.fireNovaTotem.aoe(8, 3) then ui.debug("Casting Fire Nova Totem") return true end
     end
     -- Fire: single target (Searing Totem reaches 20 yards). Before the earth totem: Searing Totem is the most
-    -- damage per mana Earthcaller has (2.6, against 1.5 for Lightning Shield, 2026-11-01), so when mana is
+    -- damage per mana Earthcaller has (2.6, against 1.5 for Lightning Shield), so when mana is
     -- short it gets the mana first
     local fire = ui.value("Fire Totem")
     if fire ~= 5 and needsTotem(totem.fire) and unit.distance(enemy) < 20 then
@@ -436,14 +440,14 @@ actionList.Shocks = function(manaGate)
     if unit.isFleeing(enemy) then
         if cast.frostShock(enemy) then ui.debug("Casting Frost Shock [Fleeing]") return true end
         -- At the lowest rank that finishes it: it flees with a sliver left, so a top-rank shock is mostly
-        -- overkill (2026-10-28: 7 fleeing shocks were 350 of 500 Earth Shock mana in 17 fights). The rank's
+        -- overkill. The rank's
         -- average with a fifth spare, for a low roll or a partial resist. Only where the game gives a
         -- mob's real health (a client giving percents says 100 at most): else the top rank
         local finishing = unit.healthMax(enemy) > 100 and cast.earthShock.forAmount(unit.health(enemy) * 1.2) or cast.earthShock
         if finishing(enemy) then ui.debug("Casting Earth Shock [Fleeing]") return true end
-        -- (an Earthbind still up from an earlier fight counts only within its 10 yd of you: 2026-10-26, one
-        -- left 35 s before where the last mob died kept a new one from going down; 0 = can't be located)
+        -- (an Earthbind still up from an earlier fight counts only within its 10 yd of you; 0 = can't be located)
         local earthbind = totem.earth.earthbind
+        -- * Earthbind Totem
         if unit.distance(enemy) < 8 and not (earthbind.active() and earthbind.distance() < 10) then
             if cast.earthbindTotem() then ui.debug("Casting Earthbind Totem [Fleeing]") return true end
         end
@@ -451,12 +455,14 @@ actionList.Shocks = function(manaGate)
     local focused = buff.focused.exists()
     if not focused and not manaGate then return false end
     local why = focused and "Focused" or manaGate
+    -- * Flame Shock
     -- Flame Shock when it has time to tick
     if not debuff.flameShock.exists(enemy) and unit.livesFor(enemy, 12)
         and (focused or affordable(cast.cost.flameShock()))
     then
         if cast.flameShock(enemy) then ui.debug("Casting Flame Shock" .. tag(why)) return true end
     end
+    -- * Earth Shock
     if focused or affordable(cast.cost.earthShock()) then
         if cast.earthShock(enemy) then ui.debug("Casting Earth Shock" .. tag(why)) return true end
     end
@@ -467,7 +473,7 @@ actionList.Melee = function()
     local distance = unit.distance(enemy)
     -- Auto attack: on once the target is close; the game swings as soon as it's in reach (BR's
     -- distance can read a few yards out for a mob that hovers or has a large reach). At BR's pick, your target or
-    -- not: Targeting Mode Assist leaves a target you picked (a friendly, a mob at range) selected (2026-11-11).
+    -- not: Targeting Mode Assist leaves a target you picked (a friendly, a mob at range) selected.
     -- unit.startAttack sends nothing while it's already swinging there
     if distance < 8 and unit.startAttack(enemy) then ui.debug("Casting Auto Attack") end
     -- Stormstrike
@@ -476,11 +482,10 @@ actionList.Melee = function()
     if actionList.Shocks(spendOnDamage(ui.value("Shock Mana"))) then return true end
     if unit.moving() then return false end
     -- Out of melee with an enemy that isn't coming closer (a caster, a mob that stops just out of
-    -- reach): no swing to lose, so bolt it rather than stand idle, keeping a heal's mana. 2026-10-26: 6.3 s
-    -- idle at 5.9 yd from a Mutated Root Lasher with 72 mana (the rule was 10 yd+, the weave needs 50%)
-    -- The heal's mana is spent on it too while nothing threatens you: with no swing landing the bolt is
-    -- the only damage (2026-10-31: 4.9 s idle twice at 6 yd from a hovering Vile Sprite, 69-82 mana, full health)
+    -- reach): no swing to lose, so bolt it rather than stand idle, keeping a heal's mana. The heal's mana is
+    -- spent on it too while nothing threatens you: with no swing landing the bolt is the only damage
     local boltCost = cast.cost.lightningBolt()
+    -- * Lightning Bolt
     if distance >= 5 and not unit.moving(enemy)
         and (affordable(boltCost) or (unthreatened() and power.mana.affordable(boltCost, 0)))
     then
@@ -490,6 +495,7 @@ actionList.Melee = function()
     -- finished cast resets the swing, so the bolt goes out just after a swing lands (or before the
     -- first), where it costs the least swing time. Instants don't touch the swing.
     local weaveWhy = ui.checked("Weave Lightning Bolt") and spendOnDamage(ui.value("Weave Lightning Bolt"))
+    -- * Lightning Bolt
     if weaveWhy and unit.fightLength(enemy) > 3 and (distance >= 5 or weavePays())
         and affordable(cast.cost.lightningBolt()) and (distance >= 5 or (unit.sinceSwing() or 0) <= 0.4)
     then
@@ -504,12 +510,14 @@ actionList.Caster = function()
         -- Instants while moving
         return actionList.Shocks(true)
     end
+    -- * Flame Shock
     -- Flame Shock when it has time to tick
     if not debuff.flameShock.exists(enemy) and unit.livesFor(enemy, 12) and affordable(cast.cost.flameShock()) then
         if cast.flameShock(enemy) then ui.debug("Casting Flame Shock") return true end
     end
     -- Chain Lightning: on several enemies, or while the mana is plentiful
     local nearTarget = #enemies.get(10, enemy)
+    -- * Chain Lightning
     if (nearTarget >= 2 and ui.mode.rotation ~= 3) or (power.mana.percent() > 50 and unit.fightLength(enemy) > 5) then
         if cast.chainLightning(enemy) then ui.debug("Casting Chain Lightning") return true end
     end
@@ -524,16 +532,19 @@ actionList.PreCombat = function()
     if ui.checked("Earth Shield") and unit.inGroup() and spell.earthShield.known() then
         for i = 1, #units.friends do
             local friend = units.friends[i].unit
+            -- * Earth Shield
             if unit.role(friend) == "TANK" and not buff.earthShield.exists(friend, "any") and unit.distance(friend) < 40 then
                 if cast.earthShield(friend) then ui.debug("Casting Earth Shield on " .. unit.name(friend)) return true end
             end
         end
     end
+    -- * Ancestral Spirit
     -- Resurrect a dead group member
     if ui.checked("Ancestral Spirit") and not unit.moving() then
         local dead = unit.deadGroupMember(30)
         if dead and cast.ancestralSpirit(dead) then ui.debug("Casting Ancestral Spirit on " .. unit.name(dead)) return true end
     end
+    -- * Totemic Call
     -- Totems left behind (30+ yd, nothing fighting you): of no use where they stand, and a mob that walks
     -- into one pulls you back into a fight. Totemic Call (level 30); before it a TBC player can't remove a
     -- totem at all, so neither does BR (a totem destroyed there would be a bot's tell)
@@ -545,12 +556,13 @@ actionList.PreCombat = function()
     -- holds neutral ones a moment). Players never (it would flag you for PvP).
     if unit.pullable("target") then
         local distance = unit.distance("target")
+        -- * Lightning Bolt
         if distance > 8 and not unit.moving() and (not melee or ui.checked("Pull with Lightning Bolt")) then
             if cast.lightningBolt("target") then ui.debug("Casting Lightning Bolt [Pull]") return true end
         end
+        -- * Earth Shock
         -- On the move there's no casting a bolt: tag it with an instant, as a player running in on a
-        -- contested mob would (2026-10-26: a mob lost to another player while running at it). Earth
-        -- Shock, keeping a heal's mana
+        -- contested mob would. Earth Shock, keeping a heal's mana
         if unit.moving() and ui.checked("Pull on the Move") and affordable(cast.cost.earthShock()) then
             if cast.earthShock("target") then ui.debug("Casting Earth Shock [Pull]") return true end
         end
