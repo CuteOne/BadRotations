@@ -212,6 +212,13 @@ local getHealUnitOption = function(option, checkForbearance)
     return thisUnit
 end
 
+-- Blessing of Freedom frees thisUnit now: your own loss of control (the game reports only yours), or a root on
+-- anyone else (BR's crowd control list; snares on others can't be seen)
+local freedomNeeded = function(thisUnit)
+    if unit.isUnit(thisUnit, "player") then return cast.noControl.blessingOfFreedom() end
+    return unit.crowdControlled(thisUnit) == "root"
+end
+
 local findEvil = function()
     for i = 1, #enemies.yards20 do
         local thisUnit = enemies.yards20[i]
@@ -241,7 +248,9 @@ actionList.Extras = function()
     -- Blessing of Freedom
     if ui.checked("Blessing of Freedom") then
         var.freedomUnit = getHealUnitOption("Blessing of Freedom")
-        if cast.able.blessingOfFreedom(var.freedomUnit) and cast.noControl.blessingOfFreedom() and unit.distance(var.freedomUnit) < 40 then
+        if var.freedomUnit ~= nil and cast.able.blessingOfFreedom(var.freedomUnit) and freedomNeeded(var.freedomUnit)
+            and unit.distance(var.freedomUnit) < 40
+        then
             if cast.blessingOfFreedom(var.freedomUnit) then
                 ui.debug("Casting Blessing of Freedom")
                 return true
