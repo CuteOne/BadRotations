@@ -171,7 +171,6 @@ local comboPoints
 local energy
 local rage
 local mana
-local var = {}
 
 -- Profile Specific Locals - Any custom to profile locals
 local actionList = {}
@@ -270,7 +269,7 @@ local function needsMarkOfTheWild(thisUnit) return buff.markOfTheWild.refresh(th
 local function needsThorns(thisUnit) return buff.thorns.refresh(thisUnit) end
 
 -- Keep Aquatic Form while swimming unless danger/enemy target.
-var.keepAquatic = function()
+local function keepAquatic()
     return ui.checked("Aquatic Form")
         and unit.swimming()
         and buff.aquaticForm.exists()
@@ -717,7 +716,7 @@ actionList.FormManagement = function()
     end
 
     -- Auto Shapeshift
-    if not var.keepAquatic() --and not needsFormBreak()
+    if not keepAquatic() --and not needsFormBreak()
         and ((unit.moving() and unit.movingTime() > ui.value("Shift Wait Time")) or unit.inCombat() or inAggroRange(5))
     then
         -- Bear Form

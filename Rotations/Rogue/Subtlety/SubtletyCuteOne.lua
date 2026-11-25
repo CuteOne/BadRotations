@@ -117,21 +117,7 @@ end
 local actionList = {}
 local comboPoints
 local energy
-local var = {}
 
--- General Locals
-var.profileStop = false
-var.stealthed = false
-var.openerCast = false
-var.openerTime = nil
-var.openerAttemptTime = nil
-var.getTime = 0
--- Pick Pocket Locals
-var.pickPocketAttempted = {} -- Table to track attempted units by GUID
-var.pickPocketSuccess = {} -- Table to track successful Pick Pockets by GUID
-var.pickPocketFailed = {} -- Table to track failed Pick Pockets by GUID
-var.pickPocketCastTime = 0 -- Time when Pick Pocket was last cast
-var.pickPocketLastGUID = nil -- GUID of last Pick Pocket target for validation
 
 -----------------
 --- Functions ---
@@ -1040,6 +1026,23 @@ end -- End Action List - Combat
 --- ROTATION ---
 ----------------
 local function runRotation()
+    -- * Initialize: the defaults the profile keeps in var (emptied each time the profile loads)
+    if not var.initialized then
+        -- General Locals
+        var.profileStop = false
+        var.stealthed = false
+        var.openerCast = false
+        var.openerTime = nil
+        var.openerAttemptTime = nil
+        var.getTime = 0
+        -- Pick Pocket Locals
+        var.pickPocketAttempted = {} -- Table to track attempted units by GUID
+        var.pickPocketSuccess = {} -- Table to track successful Pick Pockets by GUID
+        var.pickPocketFailed = {} -- Table to track failed Pick Pockets by GUID
+        var.pickPocketCastTime = 0 -- Time when Pick Pocket was last cast
+        var.pickPocketLastGUID = nil -- GUID of last Pick Pocket target for validation
+        var.initialized = true
+    end
     --------------
     --- Locals ---
     --------------

@@ -135,11 +135,6 @@ local chi
 local energy
 -- Profile Specific Locals
 local actionList = {}
-local var = {}
-var.haltProfile = false
-var.profileStop = false
-var.grappleWeaponBlacklist = {} -- Stores NPC IDs that don't have weapons
-var.lastGrappleTarget = nil
 
 -- * Get Buff Unit Option (Generic for all buffs)
 local getBuffUnitOption = function(option, buffObject)
@@ -845,6 +840,14 @@ local function checkGrappleError()
 end
 
 local function runRotation()
+    -- * Initialize: the defaults the profile keeps in var (emptied each time the profile loads)
+    if not var.initialized then
+        var.haltProfile = false
+        var.profileStop = false
+        var.grappleWeaponBlacklist = {} -- Stores NPC IDs that don't have weapons
+        var.lastGrappleTarget = nil
+        var.initialized = true
+    end
     ---------------------
     --- Define Locals ---
     ---------------------

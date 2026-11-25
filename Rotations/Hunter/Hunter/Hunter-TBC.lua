@@ -157,7 +157,6 @@ end
 --- Locals ---
 --------------
 local mana
-local var = {}
 local haltProfile
 local profileStop
 local actionList = {}

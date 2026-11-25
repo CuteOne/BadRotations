@@ -65,9 +65,6 @@ local runes
 local runicPower
 -- Profile Specific Locals
 local actionList = {}
-local var = {}
-var.haltProfile = false
-var.profileStop = false
 
 --------------------
 --- Action Lists ---
@@ -199,6 +196,12 @@ end         -- End Action List - Combat
 --- ROTATION ---
 ----------------
 local function runRotation()
+    -- * Initialize: the defaults the profile keeps in var (emptied each time the profile loads)
+    if not var.initialized then
+        var.haltProfile = false
+        var.profileStop = false
+        var.initialized = true
+    end
     ---------------------
     --- Define Locals ---
     ---------------------

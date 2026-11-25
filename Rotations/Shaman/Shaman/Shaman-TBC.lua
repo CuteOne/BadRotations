@@ -119,7 +119,6 @@ end
 -- BR API Locals - Many of these are located from System/API, this is a sample of commonly used ones but no all inclusive
 local mana
 local imbueKeys = { "rockbiterWeapon", "flametongueWeapon", "frostbrandWeapon", "windfuryWeapon" } -- index matches MH/OH dropdown (1-4); index 5 = None
-local var = {}
 -- General Locals - Common Non-BR API Locals used in profiles
 local haltProfile
 local profileStop

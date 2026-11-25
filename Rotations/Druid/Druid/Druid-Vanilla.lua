@@ -146,7 +146,6 @@ end
 local comboPoints
 local energy
 local rage
-local var = {}
 -- General Locals - Common Non-BR API Locals used in profiles
 local haltProfile
 local profileStop

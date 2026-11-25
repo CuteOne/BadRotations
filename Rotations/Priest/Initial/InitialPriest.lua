@@ -50,7 +50,6 @@ local haltProfile
 local profileStop
 -- Profile Specific Locals
 local actionList = {}
-local var = {}
 
 --------------------
 --- Action Lists ---

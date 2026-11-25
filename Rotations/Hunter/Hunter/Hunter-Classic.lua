@@ -51,7 +51,6 @@ end
 --- Locals ---
 --------------
 -- BR API Locals - Many of these are located from System/API, this is a sample of commonly used ones but no all inclusive
-local var = {}
 -- General Locals - Common Non-BR API Locals used in profiles
 local haltProfile
 local profileStop
