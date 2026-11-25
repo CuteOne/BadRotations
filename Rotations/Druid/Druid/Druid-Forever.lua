@@ -3,7 +3,6 @@
 --   * Rend and Tear: +20% melee damage on bleeding targets, so a bleed (Rake, Rip, Pounce, Lacerate) stays up.
 --   * Tiger's Fury: +15% Physical damage for 6 sec on a 30 sec cooldown, costs nothing.
 --   * Omen of Clarity is trained; Clearcasting isn't spent by Wrath, so it goes to Shred/Claw or Starfire.
---   * Berserk: crits on combo point builders, and Primal Bite hits 3 targets with no cooldown.
 --   * Eclipse: each Wrath makes the next Starfires faster (the Starfire timing reads the game's cast time).
 --   * Shifting Power: 55% of base mana on an 8 sec cooldown (live build; 16 sec in the beta).
 --   * Hurricane has no cooldown; Nature's Grasp and Shifting Power work while shapeshifted.
@@ -27,9 +26,9 @@ local function toggles()
         { name = "Off",    icon = "healingTouch", overlay = "DPS Rotation Disabled",    tip = "Disable DPS Rotation" },
     } })
     ui.toggle("Cooldown", { key = "RightCtrl", modes = {
-        { name = "Auto", icon = "berserk", overlay = "Cooldowns Automated", tip = "Automatic Cooldowns - Boss Detection." },
-        { name = "On",   icon = "berserk", overlay = "Cooldowns Enabled",   tip = "Cooldowns used regardless of target." },
-        { name = "Off",  icon = "berserk", overlay = "Cooldowns Disabled",  tip = "No Cooldowns will be used." },
+        { name = "Auto", icon = "tigersFury", overlay = "Cooldowns Automated", tip = "Automatic Cooldowns - Boss Detection." },
+        { name = "On",   icon = "tigersFury", overlay = "Cooldowns Enabled",   tip = "Cooldowns used regardless of target." },
+        { name = "Off",  icon = "tigersFury", overlay = "Cooldowns Disabled",  tip = "No Cooldowns will be used." },
     } })
     ui.toggle("Defensive", { modes = {
         { name = "On",  icon = "healingTouch", overlay = "Defensive Enabled",  tip = "Includes Defensive Cooldowns." },
@@ -108,8 +107,6 @@ local function options()
         tip = "Only leave Bear Form to heal when Rage is below this" })
 
     section = ui.section("Cooldowns")
-    ui.dropdown(section, "Berserk", { choices = "AlwaysCdNever", value = "Cooldowns", checkbox = false,
-        tip = "When to use Berserk (talent)" })
     ui.spinner(section, "Innervate", { value = 30, min = 5, checked = true, tip = "Self-Innervate at or below this Mana Percent" })
 
     section = ui.section("Buffs")
@@ -1124,19 +1121,6 @@ actionList.Cooldowns = function()
             return true
         end
     end
-    -- * Berserk (talent)
-    -- In Cat or Bear Form, on a target worth it; in Bear Form also for 3+ enemies
-    -- (Primal Bite hits 3 targets with no cooldown)
-    if cast.able.berserk() and (buff.catForm.exists() or buff.bearForm.exists())
-        and unit.exists(dyn5) and unit.distance(dyn5) < 5
-        and (ui.alwaysCdNever("Berserk") and unit.ttd(dyn5) > 15
-            or (buff.bearForm.exists() and ui.value("Berserk") ~= 3 and #enemies.yards8 >= 3))
-    then
-        if cast.berserk() then
-            ui.debug("Casting Berserk")
-            return true
-        end
-    end
 end -- End Action List - Cooldowns
 
 -- Action List - Bear Opener: Enrage, Demoralizing Roar, then Maul, in that order. Each cast.opener
@@ -1179,7 +1163,7 @@ actionList.BearForm = function()
     end
     local lacerateStacks = debuff.lacerate.stack(dyn5)
     -- * Primal Bite (talent)
-    -- High threat on a 6 sec cooldown; Berserk makes it hit 3 targets with no cooldown
+    -- High threat on a 6 sec cooldown
     if cast.able.primalBite(dyn5) then
         if cast.primalBite(dyn5) then
             ui.debug("Casting Primal Bite")

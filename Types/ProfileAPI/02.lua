@@ -1752,7 +1752,6 @@ function C65.timer(timerName, interval) end
 ---@field barkskin T
 ---@field bash T
 ---@field bearForm T
----@field berserk T
 ---@field berserking T
 ---@field bloodFrenzy T
 ---@field bloodFury T
@@ -1838,7 +1837,6 @@ function C65.timer(timerName, interval) end
 ---@field aquaticForm T
 ---@field barkskin T
 ---@field bearForm T
----@field berserk T
 ---@field blessingOfFreedom T
 ---@field catForm T
 ---@field clearcasting T

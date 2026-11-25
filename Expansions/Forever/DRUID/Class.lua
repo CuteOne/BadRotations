@@ -32,7 +32,6 @@ br.lists.spells.DRUID.Shared = {
                 swipeCat            = 411128,
                 tigersFury          = 5217,
                 -- Cat or Bear Form
-                berserk             = 417141, -- Talent
                 feralCharge         = 1238122, -- Talent (the Bear Form charge; refused in Cat Form: "power 0, cost 5" Rage)
                 feralChargeCat      = 414924, -- Feral Charge (Cat): the spellbook's Cat Form leap behind the target, learned with the talent (Spells.log 2026-11-08)
                 -- Caster Form
@@ -85,7 +84,6 @@ br.lists.spells.DRUID.Shared = {
                 -- Buffs
                 abolishPoison       = 2893,
                 barkskin            = 22812,
-                berserk             = 417141,
                 clearcasting        = 16870,
                 dash                = {1850, 9821},
                 eclipse             = 408255, -- Next Starfire 0.5 sec faster, per stack
