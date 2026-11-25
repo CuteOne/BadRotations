@@ -57,7 +57,8 @@ local actionList = {}
 
 -- Action List - Extra
 actionList.Extra = function()
-    -- Power Word: Fortitude
+    -- * Power Word
+    -- Fortitude
     if ui.checked("Power Word: Fortitude") and cast.able.powerWordFortitude(var.friendUnit) and not buff.powerWordFortitude.exists(var.friendUnit) then
         if cast.powerWordFortitude(var.friendUnit) then
             ui.debug("Casting Power Word: Fortitude")
@@ -68,21 +69,21 @@ end -- End Action List - Extra
 
 -- Action List - Defensive
 actionList.Defensive = function()
-    -- Flash Heal
+    -- * Flash Heal
     if ui.checked("Flash Heal") and cast.able.flashHeal(var.friendUnit) and not unit.moving() and unit.hpAfterHeals(var.friendUnit) <= ui.value("Flash Heal") then
         if cast.flashHeal(var.friendUnit) then
             ui.debug("Casting Flash Heal")
             return true
         end
     end
-    -- Psychic Scream
+    -- * Psychic Scream
     if ui.checked("Psychic Scream") and cast.able.psychicScream() and unit.inCombat() and unit.hp() <= ui.value("Psychic Scream") then
         if cast.psychicScream() then
             ui.debug("Casting Psychic Scream")
             return true
         end
     end
-    -- Desperate Prayer
+    -- * Desperate Prayer
     if ui.checked("Desperate Prayer") and cast.able.desperatePrayer()
         and unit.inCombat() and unit.hp() <= ui.value("Desperate Prayer")
     then
@@ -91,14 +92,15 @@ actionList.Defensive = function()
             return true
         end
     end
-    -- Fade
+    -- * Fade
     if ui.checked("Fade") and cast.able.fade() and unit.inCombat() and unit.hp() <= ui.value("Fade") then
         if cast.fade() then
             ui.debug("Casting Fade")
             return true
         end
     end
-    -- Power Word: Shield
+    -- * Power Word
+    -- Shield
     if ui.checked("Power Word: Shield") and cast.able.powerWordShield(var.friendUnit)
         and not buff.powerWordShield.exists(var.friendUnit) and unit.hp(var.friendUnit) <= ui.value("Power Word: Shield")
     then
@@ -107,7 +109,7 @@ actionList.Defensive = function()
             return true
         end
     end
-    -- Resurrection
+    -- * Resurrection
     if ui.checked("Resurrection") and not unit.inCombat() then
         var.resUnit = unit.isUnit(var.friendUnit, "target") and "target" or "mouseover"
         if cast.able.resurrection(var.resUnit, "dead") and unit.deadOrGhost(var.resUnit)
@@ -125,21 +127,22 @@ end -- End Action List - Defensive
 actionList.PreCombat = function()
     if not unit.inCombat() and not unit.mounted() then
         if unit.valid("target") then
-            -- Smite
+            -- * Smite
             if cast.able.smite("target") and not unit.moving() then
                 if cast.smite("target") then
                     ui.debug("Casting Smite [Precombat]")
                     return true
                 end
             end
-            -- Shadow Word: Pain
+            -- * Shadow Word
+            -- Pain
             if cast.able.shadowWordPain("target") and debuff.shadowWordPain.refresh("target") then
                 if cast.shadowWordPain("target") then
                     ui.debug("Casting Shadow Word: Pain [Precombat]")
                     return true
                 end
             end
-            -- Auto Attack
+            -- * Auto Attack
             if cast.able.autoAttack("target") and unit.exists("target") and unit.distance("target") < 5 then
                 if cast.autoAttack("target") then
                     ui.debug("Casting Auto Attack [Precombat]")
@@ -157,28 +160,29 @@ actionList.Combat = function()
             ------------------------------
             --- In Combat - Interrupts ---
             ------------------------------
-            -- Auto Attack
+            -- * Auto Attack
             if cast.able.autoAttack(units.dyn5) and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
                 if cast.autoAttack(units.dyn5) then
                     ui.debug("Casting Auto Attack")
                     return true
                 end
             end
-            -- Shadow Word: Pain
+            -- * Shadow Word
+            -- Pain
             if cast.able.shadowWordPain(units.dyn40) and debuff.shadowWordPain.refresh(units.dyn40) then
                 if cast.shadowWordPain(units.dyn40) then
                     ui.debug("Casting Shadow Word: Pain")
                     return true
                 end
             end
-            -- Mind Blast
+            -- * Mind Blast
             if cast.able.mindBlast() and not unit.moving() then
                 if cast.mindBlast() then
                     ui.debug("Casting Mind Blast")
                     return true
                 end
             end
-            -- Smite
+            -- * Smite
             if cast.able.smite() and not unit.moving() then
                 if cast.smite() then
                     ui.debug("Casting Smite")

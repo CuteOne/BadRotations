@@ -69,7 +69,7 @@ local actionList = {}
 local fbMaxEnergy
 
 -----------------
---- Functions --- -- List all profile specific custom functions here
+--- Functions ---
 -----------------
 
 --------------------
@@ -77,19 +77,19 @@ local fbMaxEnergy
 --------------------
 -- Action List - Extra
 actionList.Extra = function()
-    -- Auto Shapeshift
+    -- * Auto Shapeshift
     if (not buff.travelForm.exists() and unit.moving() and unit.movingTime() > ui.value("Shift Wait Time")) or unit.inCombat()
         or (unit.exists("target") and (unit.id("target") == 164577 or unit.id("target") == 166906) and unit.canAttack("player", "target"))
     then
         local formValue = ui.mode.forms
-        -- Bear Form
+        -- * Bear Form
         if formValue == 3 and unit.level() >= 8 and cast.able.bearForm() and not buff.bearForm.exists() then
             if cast.bearForm() then
                 ui.debug("Casting Bear Form")
                 return true
             end
         end
-        -- Caster Form
+        -- * Caster Form
         if (formValue == 1 or (unit.exists("target") and (unit.id("target") == 164577 or unit.id("target") == 166906) and unit.canAttack("player", "target")))
             and (buff.bearForm.exists() or buff.catForm.exists())
         then
@@ -106,7 +106,7 @@ actionList.Extra = function()
                 return true
             end
         end
-        -- Mark of the Wild
+        -- * Mark of the Wild
         if ui.checked("Mark of the Wild") then
             var.markUnit = units.castOn("Mark of the Wild", buff.markOfTheWild.refresh, cast.able.markOfTheWild)
             if var.markUnit and not unit.resting() then
@@ -124,7 +124,7 @@ actionList.Defensive = function()
     if ui.useDefensive() then
         -- Basic Healing Module
         module.BasicHealing()
-        -- Regrowth
+        -- * Regrowth
         if ui.checked("Regrowth") and cast.able.regrowth() and not cast.current.regrowth() and not unit.moving() then
             if unit.friend("target") and unit.hpAfterHeals("target") <= ui.value("Regrowth") and unit.player("target") then
                 if buff.catForm.exists() or buff.bearForm.exists() then
@@ -162,7 +162,7 @@ actionList.PreCombat = function()
     if not unit.inCombat() then
         if unit.valid("target") then
             local thisDistance = unit.distance("target") or 99
-            -- Wrath
+            -- * Wrath
             if not unit.moving() and not (buff.catForm.exists() or buff.bearForm.exists()) and thisDistance < 40 then
                 if cast.able.wrath("target") and (unit.level() < 2 or not cast.last.wrath() or cast.timeSinceLast.wrath() > unit.gcd(true) + 0.5) then
                     if cast.wrath("target") then
@@ -172,14 +172,14 @@ actionList.PreCombat = function()
                 end
             end
             if thisDistance < 5 then
-                -- Shred
+                -- * Shred
                 if cast.able.shred() and buff.catForm.exists() then
                     if cast.shred() then
                         ui.debug("Casting Shred [Precombat]")
                         return true
                     end
                 end
-                -- Auto Attack
+                -- * Auto Attack
                 if cast.able.autoAttack() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
                     if cast.autoAttack() then
                         ui.debug("Casting Auto Attack [Precombat]")
@@ -197,20 +197,20 @@ actionList.Combat = function()
         ------------------------
         --- In Combat - Main ---
         ------------------------
-        -- Melee in melee range
+        -- * Melee in melee range
         if unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
-            -- Start Attack
+            -- * Start Attack
             if cast.able.autoAttack() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
                 if cast.autoAttack() then
                     ui.debug("Casting Auto Attack")
                     return true
                 end
             end
-            -- Call Action List - Cooldowns
+            -- * Call Action List - Cooldowns
             if actionList.Cooldowns() then return true end
-            -- Bear Form
+            -- * Bear Form
             if buff.bearForm.exists() then
-                -- Mangle
+                -- * Mangle
                 if cast.able.mangle(units.dyn5) then
                     if cast.mangle(units.dyn5) then
                         ui.debug("Casting Mangle")
@@ -218,10 +218,10 @@ actionList.Combat = function()
                     end
                 end
             end
-            -- Cat Form
+            -- * Cat Form
             if buff.catForm.exists() then
                 local finish = spell.ferociousBite.kills(units.dyn5)
-                -- Ferocious Bite
+                -- * Ferocious Bite
                 if cast.able.ferociousBite() and ((comboPoints == 5 and fbMaxEnergy) or finish) then
                     if finish then
                         if cast.ferociousBite() then
@@ -235,7 +235,7 @@ actionList.Combat = function()
                         end
                     end
                 end
-                -- Shred
+                -- * Shred
                 if cast.able.shred() and (comboPoints < 5 or unit.level() < 7) then
                     if cast.shred() then
                         ui.debug("Casting Shred")
@@ -244,16 +244,16 @@ actionList.Combat = function()
                 end
             end
         end
-        -- Caster Form
+        -- * Caster Form
         if not (buff.catForm.exists() or buff.bearForm.exists() or buff.travelForm.exists()) then
-            -- Moonfire
+            -- * Moonfire
             if cast.able.moonfire(units.dyn40AOE) and (unit.level() < 5 or not buff.catForm.exists()) and debuff.moonfire.refresh(units.dyn40AOE) then
                 if cast.moonfire(units.dyn40AOE) then
                     ui.debug("Casting Moonfire")
                     return true
                 end
             end
-            -- Wrath
+            -- * Wrath
             if not unit.moving() and cast.able.wrath() and (unit.level() < 2 or (not cast.last.wrath() and cast.timeSinceLast.wrath() > unit.gcd(true) + 0.5) or not debuff.moonfire.refresh(units.dyn40AOE)) then
                 if cast.wrath() then
                     ui.debug("Casting Wrath")

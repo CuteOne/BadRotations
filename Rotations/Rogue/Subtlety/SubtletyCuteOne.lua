@@ -5,6 +5,18 @@ local cd = cd --[[@as BR.MOP.Rogue.Subtlety.cd]]
 local debuff = debuff --[[@as BR.MOP.Rogue.Subtlety.debuff]]
 local talent = talent --[[@as BR.MOP.Rogue.Subtlety.talent]]
 
+-----------------
+--- Constants ---
+-----------------
+-- The game errors that mean a Pick Pocket failed (checkPickPocketResult)
+local PICK_POCKET_FAILURES = {
+    ERR_SPELL_FAILED_S = true,         -- Generic spell failure (covers "no pockets to pick")
+    ERR_ALREADY_PICKPOCKETED = true,   -- Already pickpocketed this target
+    ERR_NO_LOOT = true,                -- Target has no loot (empty pockets)
+    SPELL_FAILED_BAD_TARGETS = true,   -- Invalid target
+    SPELL_FAILED_TARGET_ENEMY = true,  -- Must be an enemy
+}
+
 ---------------
 --- Toggles ---
 ---------------
@@ -213,13 +225,6 @@ end
 
 -- The game's answer to the Pick Pocket in flight, within 2 seconds of the cast: an error (no pockets,
 -- already picked, ...) means it failed, a loot or money message that it worked. Checked each tick.
-local PICK_POCKET_FAILURES = {
-    ERR_SPELL_FAILED_S = true,         -- Generic spell failure (covers "no pockets to pick")
-    ERR_ALREADY_PICKPOCKETED = true,   -- Already pickpocketed this target
-    ERR_NO_LOOT = true,                -- Target has no loot (empty pockets)
-    SPELL_FAILED_BAD_TARGETS = true,   -- Invalid target
-    SPELL_FAILED_TARGET_ENEMY = true,  -- Must be an enemy
-}
 local function checkPickPocketResult()
     local castTime = var.pickPocketCastTime
     if castTime == 0 or not var.pickPocketLastGUID then return end
@@ -249,19 +254,19 @@ end
 actionList.PickPocket = function()
     local ppMode = getPickPocketMode()
 
-    -- Mode 3 = Off, skip entirely
+    -- * Mode 3 = Off, skip entirely
     if ppMode == 3 then
         return false
     end
 
-    -- Must have a target
+    -- * Must have a target
     if not unit.valid("target") then
         return false
     end
 
     -- Mode 2 = Only (Sap > Pick Pocket > Clear Target)
     if ppMode == 2 then
-        -- Must be stealthed for "Only" mode
+        -- * Must be stealthed for "Only" mode
         if not var.stealthed then
             if ui.checked("Auto Stealth") and cast.able.stealth() and not unit.resting() then
                 if cast.stealth() then
@@ -280,7 +285,7 @@ actionList.PickPocket = function()
 
         -- Check if we've already processed this target (success or failure)
         if var.pickPocketSuccess[guid] or var.pickPocketFailed[guid] then
-            -- Wait brief moment to see loot (if successful)
+            -- * Wait brief moment to see loot (if successful)
             if cast.last.pickPocket(1) and cast.timeSinceLast.pickPocket() < 1.5 then
                 return true
             end
@@ -314,7 +319,8 @@ actionList.PickPocket = function()
         local sapAble = cast.able.sap("target")
         local sapRefresh = debuff.sap.refresh("target")
 
-        -- PRIORITY 1: Cast Sap if needed and available (only if we CAN cast it)
+        -- * PRIORITY 1
+        -- Cast Sap if needed and available (only if we CAN cast it)
         if (not isSapped) and sapAble and sapRefresh then
             if cast.sap("target") then
                 ui.debug("[Pick Pocket] Casting Sap")
@@ -322,7 +328,8 @@ actionList.PickPocket = function()
             end
         end
 
-        -- PRIORITY 2: If target is sapped OR we can't cast Sap anymore (meaning it's in flight/on CD), try Pick Pocket
+        -- * PRIORITY 2
+        -- If target is sapped OR we can't cast Sap anymore (meaning it's in flight/on CD), try Pick Pocket
         if isSapped or (not sapAble) then
             -- Check range before attempting Pick Pocket (Pick Pocket has 5yd range, Sap has 10yd)
             local targetDistance = unit.distance("target")
@@ -363,12 +370,12 @@ actionList.PickPocket = function()
         return false
     end    -- Mode 1 = Auto (Pick Pocket before engaging, minimal delay)
     if ppMode == 1 then
-        -- Only attempt if stealthed and not in combat
+        -- * Only attempt if stealthed and not in combat
         if not var.stealthed or unit.inCombat() then
             return false
         end
 
-        -- Check if we can and should Pick Pocket
+        -- * Check if we can and should Pick Pocket
         if canPickPocket("target") and cast.able.pickPocket("target") then
             local targetGUID = unit.guid("target")
             var.pickPocketCastTime = util.time()
@@ -394,7 +401,7 @@ end -- End Action List - Pick Pocket
 
 -- Action List - Extras
 actionList.Extras = function()
-    -- Dummy Test
+    -- * Dummy Test
     if ui.checked("DPS Testing") then
         if unit.exists("target") then
             if unit.combatTime() >= (tonumber(ui.value("DPS Testing")) * 60) and unit.isDummy() then
@@ -410,28 +417,28 @@ end -- End Action List - Extras
 -- Action List - Defensive
 actionList.Defensive = function()
     if ui.useDefensive() and not var.stealthed then
-        -- Cloak of Shadows
+        -- * Cloak of Shadows
         if ui.checked("Cloak of Shadows") and cast.able.cloakOfShadows() and cast.dispel.cloakOfShadows("player") then
             if cast.cloakOfShadows() then
                 ui.debug("Casting Cloak of Shadows")
                 return true
             end
         end
-        -- Evasion
+        -- * Evasion
         if ui.checked("Evasion") and cast.able.evasion() and unit.hp() <= ui.value("Evasion") and unit.inCombat() then
             if cast.evasion() then
                 ui.debug("Casting Evasion")
                 return true
             end
         end
-        -- Feint
+        -- * Feint
         if ui.checked("Feint") and cast.able.feint() and unit.hp() <= ui.value("Feint") and unit.inCombat() and not buff.feint.exists() then
             if cast.feint() then
                 ui.debug("Casting Feint")
                 return true
             end
         end
-        -- Combat Readiness
+        -- * Combat Readiness
         if ui.checked("Combat Readiness") and cast.able.combatReadiness() and unit.hp() <= ui.value("Combat Readiness")
             and unit.inCombat() and not buff.combatReadiness.exists()
         then
@@ -440,7 +447,7 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Recuperate
+        -- * Recuperate
         if ui.checked("Recuperate") and cast.able.recuperate() and unit.hp() <= ui.value("Recuperate")
             and comboPoints() > 0 and not buff.recuperate.exists()
         then
@@ -459,21 +466,21 @@ actionList.Interrupts = function()
             local thisUnit = enemies.yards10[i]
             local distance = unit.distance(thisUnit)
             if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
-                -- Kick
+                -- * Kick
                 if ui.checked("Kick") and cast.able.kick(thisUnit) and distance < 5 then
                     if cast.kick(thisUnit) then
                         ui.debug("Casting Kick on " .. unit.name(thisUnit))
                         return true
                     end
                 end
-                -- Kidney Shot
+                -- * Kidney Shot
                 if ui.checked("Kidney Shot") and cast.able.kidneyShot(thisUnit) and comboPoints() > 0 and distance < 5 then
                     if cast.kidneyShot(thisUnit) then
                         ui.debug("Casting Kidney Shot on " .. unit.name(thisUnit))
                         return true
                     end
                 end
-                -- Gouge
+                -- * Gouge
                 if ui.checked("Gouge") and cast.able.gouge(thisUnit) and distance < 5 then
                     if cast.gouge(thisUnit) then
                         ui.debug("Casting Gouge on " .. unit.name(thisUnit))
@@ -590,7 +597,7 @@ actionList.Generator = function()
             return true
         end
     end
-    -- Pool
+    -- * Pool
     if actionList.Pool() then return true end
 end -- End Action List - Generator
 
@@ -634,7 +641,7 @@ actionList.Finisher = function()
             end
         end
     end
-    -- Pool
+    -- * Pool
     if actionList.Pool() then return true end
 end -- End Action List - Finisher
 
@@ -692,7 +699,7 @@ actionList.Opener = function(thisUnit)
 
     -- ==================== STEALTH OPENERS ====================
     if inStealth then
-        -- Premeditation before opener
+        -- * Premeditation before opener
         if cast.able.premeditation() and ui.checked("Premeditation") and comboPoints() < 5 then
             if cast.premeditation() then
                 ui.debug("Casting Premeditation [Opener]")
@@ -719,7 +726,8 @@ actionList.Opener = function(thisUnit)
         -- * Ambush - Only from behind
         if cast.able.ambush(thisUnit) then
             if behindTarget then
-                -- Perfect conditions - cast Ambush
+                -- * Perfect conditions
+                -- Cast Ambush
                 if cast.ambush(thisUnit) then
                     var.openerCast = true
                     var.openerTime = var.getTime
@@ -730,7 +738,8 @@ actionList.Opener = function(thisUnit)
                 -- Ambush failed to cast (could be range, GCD, etc) - don't fall through yet
                 return false
             else
-                -- Not behind target - use smart timeout logic
+                -- * Not behind target
+                -- Use smart timeout logic
                 if not var.openerAttemptTime then
                     var.openerAttemptTime = var.getTime
                 end
@@ -791,7 +800,7 @@ actionList.Opener = function(thisUnit)
     if not inStealth then
         -- * AoE Non-Stealth Opener (3+ enemies)
         if ui.useAOE(10, 3) and enemyCount >= 3 then
-            -- Fan of Knives for instant AoE damage
+            -- * Fan of Knives for instant AoE damage
             if cast.able.fanOfKnives("player", "aoe", 1, 10) then
                 if cast.fanOfKnives("player", "aoe", 1, 10) then
                     var.openerCast = true
@@ -840,9 +849,9 @@ end -- End Action List - Opener
 -- Action List - PreCombat
 actionList.PreCombat = function()
     if not unit.inCombat() and not (unit.flying() or unit.mounted()) then
-        -- Apply Poisons
+        -- * Apply Poisons
         if not unit.moving() then
-            -- Lethal Poison
+            -- * Lethal Poison
             if ui.value("Lethal Poison") == 1 and buff.instantPoison.remain() < 300 and not cast.last.instantPoison() then
                 if cast.instantPoison("player") then
                     ui.debug("Casting Instant Poison")
@@ -861,7 +870,7 @@ actionList.PreCombat = function()
                     return true
                 end
             end
-            -- Non-Lethal Poison
+            -- * Non-Lethal Poison
             if ui.value("Non-Lethal Poison") == 2 and buff.cripplingPoison.remain() < 300 and not cast.last.cripplingPoison() then
                 if cast.cripplingPoison("player") then
                     ui.debug("Casting Crippling Poison")
@@ -881,7 +890,7 @@ actionList.PreCombat = function()
                 end
             end
         end
-        -- Stealth
+        -- * Stealth
         if ui.checked("Auto Stealth") and cast.able.stealth() and not unit.resting() and not var.stealthed then
             if cast.stealth() then
                 ui.debug("Casting Stealth [Pre-Combat]")
@@ -928,14 +937,14 @@ actionList.Combat = function()
         -- Kick (Outside of Interrupt Toggle for Priority)
         -- kick
         if actionList.Interrupts() then return true end
-        -- Shadowstep
+        -- * Shadowstep
         if ui.checked("Shadowstep") and cast.able.shadowstep(units.dyn5) and unit.distance(units.dyn5) > 10 then
             if cast.shadowstep(units.dyn5) then
                 ui.debug("Casting Shadowstep [Combat]")
                 return true
             end
         end
-        -- Cooldowns
+        -- * Cooldowns
         if actionList.Cooldowns() then return true end
         -- Pool Resource for Ambush
         -- pool_resource,for_next=1

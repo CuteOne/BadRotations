@@ -78,7 +78,7 @@ actionList.Defensive = function()
     if ui.useDefensive() then
         -- Basic Healing Module
         module.BasicHealing()
-        -- Lichborne
+        -- * Lichborne
         if ui.checked("Lichborne") and cast.able.lichborne() and unit.hp() < ui.value("Lichborne") then
             if cast.lichborne() then
                 ui.debug("Casting Lichborne")
@@ -94,11 +94,11 @@ actionList.Interrupts = function()
         for i = 1, #enemies.yards30 do
             local thisUnit = enemies.yards30[i]
             if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
-                -- Death Grip
+                -- * Death Grip
                 if ui.checked("Death Grip - Int") and unit.distance(thisUnit) > 8 then
                     if cast.deathGrip(thisUnit) then return end
                 end
-                -- Mind Freeze
+                -- * Mind Freeze
                 if ui.checked("Mind Freeze") and unit.distance(thisUnit) < 15 then
                     if cast.mindFreeze(thisUnit) then return end
                 end
@@ -132,7 +132,7 @@ actionList.PreCombat = function()
         -- TODO
 
         if unit.valid("target") then
-            -- Death Grip
+            -- * Death Grip
             if ui.checked("Death Grip") and cast.able.deathGrip("target") and not unit.isDummy("target")
                 and unit.distance("target") > 8 and unit.distance("target") < 30
                 and (not unit.moving("target") or (unit.moving("target") and not unit.facing("target", "player")))
@@ -142,7 +142,8 @@ actionList.PreCombat = function()
                     return true
                 end
             end
-            -- Death Coil - Ranged
+            -- * Death Coil
+            -- Ranged
             if cast.able.deathCoil() and runicPower() > 30 and unit.distance(units.dyn5) >= 5 then
                 if cast.deathCoil() then
                     ui.debug("Casting Death Coil [Precombat")
@@ -163,7 +164,7 @@ end -- End Action List - PreCombat
 
 -- Action List - Combat
 actionList.Combat = function()
-    -- Check for combat
+    -- * Check for combat
     if unit.valid("target") and cd.global.remain() == 0 then
         if unit.exists(units.dyn40) and unit.distance(units.dyn40) < 40 then
             -- Start Attack
@@ -174,7 +175,7 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Death Grip
+            -- * Death Grip
             if ui.checked("Death Grip") and cast.able.deathGrip("target") and not unit.isDummy("target")
                 and unit.distance("target") > 8 and unit.distance("target") < 30
                 and (not unit.moving("target") or (unit.moving("target") and not unit.facing("target", "player")))
@@ -187,21 +188,23 @@ actionList.Combat = function()
             -- Variable - Death Strike Dump Amount
             -- variable,name=death_strike_dump_amount,value=65
             var.deathStrikeDumpAmount = 65
-            -- Variable - Bone Shield Refresh Value,Value=4,Op=Setif,Condition=Talent.Consumption.Enabled|Talent.Blooddrinker.Enabled,Value Else=5
+            -- * Variable
+            -- Bone Shield Refresh Value,Value=4,Op=Setif,Condition=Talent.Consumption.Enabled|Talent.Blooddrinker.Enabled,Value Else=5
             -- variable,name=bone_shield_refresh_value,value=4,op=setif,condition=talent.consumption.enabled|talent.blooddrinker.enabled,value_else=5
             if talent.consumption or talent.blooddrinker then
                 var.boneShieldRefreshValue = 4
             else
                 var.boneShieldRefreshValue = 5
             end
-            -- Call Action List -Interrupts
+            -- * Call Action List -Interrupts
             if actionList.Interrupts() then return true end
-            -- Module - Combatpotion Up
+            -- * Module
+            -- Combatpotion Up
             -- potion,if=buff.dancing_rune_weapon.up
             if buff.dancingRuneWeapon.exists() then
                 module.CombatPotionUp()
             end
-            -- Call Action List - Trinkets
+            -- * Call Action List - Trinkets
             -- call_action_list,name=trinkets
             if actionList.Trinkets() then return true end
             -- Raise Dead
@@ -264,7 +267,7 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Call Action List - Racials
+            -- * Call Action List - Racials
             -- call_action_list,name=racials
             if actionList.Racials() then return true end
             -- Sacrificial Pact
@@ -307,12 +310,12 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Call Action List - Drw Up
+            -- * Call Action List - Drw Up
             -- run_action_list,name=drw_up,if=buff.dancing_rune_weapon.up
             if buff.dancingRuneWeapon.exists() then
                 if actionList.DrwUp() then return true end
             end
-            -- Call Action List - Standard
+            -- * Call Action List - Standard
             -- call_action_list,name=standard
             if actionList.Standard() then return true end
         end -- End In Combat Rotation

@@ -74,7 +74,7 @@ actionList.Defensive = function()
     if ui.useDefensive() then
         -- Basic Healing Module
         module.BasicHealing()
-        -- Lichborne
+        -- * Lichborne
         if ui.checked("Lichborne") and cast.able.lichborne() and unit.hp() < ui.value("Lichborne") then
             if cast.lichborne() then
                 ui.debug("Casting Lichborne")
@@ -106,7 +106,7 @@ end -- End Action List - Interrupts
 actionList.PreCombat = function()
     if not unit.inCombat() and not unit.mounted() then
         if unit.valid("target") then
-            -- Death Grip
+            -- * Death Grip
             if ui.checked("Death Grip") and cast.able.deathGrip("target") and not unit.isDummy("target")
                 and unit.distance("target") > 8 and unit.distance("target") < 30
                 and (not unit.moving("target") or (unit.moving("target") and not unit.facing("target", "player")))
@@ -116,7 +116,8 @@ actionList.PreCombat = function()
                     return true
                 end
             end
-            -- Death Coil - Ranged
+            -- * Death Coil
+            -- Ranged
             if cast.able.deathCoil() and runicPower > 30 and unit.distance(units.dyn5) >= 5 then
                 if cast.deathCoil() then
                     ui.debug("Casting Death Coil [Precombat")
@@ -137,7 +138,7 @@ end -- End Action List - PreCombat
 
 -- Action List - Combat
 actionList.Combat = function()
-    -- Check for combat
+    -- * Check for combat
     if unit.valid("target") and cd.global.remain() == 0 then
         if unit.exists(units.dyn40) and unit.distance(units.dyn40) < 40 then
             -- Start Attack
@@ -148,7 +149,7 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Death Grip
+            -- * Death Grip
             if ui.checked("Death Grip") and cast.able.deathGrip("target") and not unit.isDummy("target")
                 and unit.distance("target") > 8 and unit.distance("target") < 30
                 and (not unit.moving("target") or (unit.moving("target") and not unit.facing("target", "player")))
@@ -160,28 +161,29 @@ actionList.Combat = function()
             end
             -- Trinkets
             module.BasicTrinkets()
-            -- Death and Decay
+            -- * Death and Decay
             if cast.able.deathAndDecay("best", nil, 1, 8) and runes > 0 and #enemies.yards8 > 2 then
                 if cast.deathAndDecay("best", nil, 1, 8) then
                     ui.debug("Casting Death and Decay")
                     return true
                 end
             end
-            -- Death Coil
+            -- * Death Coil
             if cast.able.deathCoil() and runicPower > 30 and (runes == 0 or runicPower >= 80) then
                 if cast.deathCoil() then
                     ui.debug("Casting Death Coil")
                     return true
                 end
             end
-            -- Rune Strike
+            -- * Rune Strike
             if cast.able.runeStrike() and runes > 0 then
                 if cast.runeStrike() then
                     ui.debug("Casting Rune Strike")
                     return true
                 end
             end
-            -- Death Coil - Ranged
+            -- * Death Coil
+            -- Ranged
             if cast.able.deathCoil() and runicPower > 30 and unit.distance(units.dyn5) >= 5 then
                 if cast.deathCoil() then
                     ui.debug("Casting Death Coil")

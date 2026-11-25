@@ -178,7 +178,7 @@ actionList.Interrupt = function()
         for i = 1, #enemies.yards5 do
             local thisUnit = enemies.yards5[i]
             if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
-                -- Quaking Palm (Pandaren Racial)
+                -- * Quaking Palm (Pandaren Racial)
                 if ui.checked("Quaking Palm") and unit.race("Pandaren") and cast.able.racial(thisUnit) and unit.distance(thisUnit) < 5 then
                     if cast.racial(thisUnit) then
                         ui.debug("Casting Quaking Palm [Interrupt]")
@@ -201,7 +201,7 @@ end     -- End Action List - Interrupt
 actionList.PreCombat = function()
     if not unit.inCombat() and not unit.mounted() then
         if unit.valid("target") then
-            -- Auto Attack
+            -- * Auto Attack
             if cast.able.autoAttack("target") and unit.exists("target") and unit.distance("target") < 5 then
                 if cast.autoAttack("target") then
                     ui.debug("Casting Auto Attack [Precombat]")
@@ -214,17 +214,17 @@ end -- End Action List - PreCombat
 
 -- Action List - Combat
 actionList.Combat = function()
-    -- Check for combat
+    -- * Check for combat
     if unit.valid("target") and cd.global.remain() == 0 then
         if unit.exists(units.dyn40) and unit.distance(units.dyn40) < 40 then
-            -- Auto Attack
+            -- * Auto Attack
             if cast.able.autoAttack() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
                 if cast.autoAttack() then
                     ui.debug("Casting Auto Attack")
                     return true
                 end
             end
-            -- Call Action List - Cooldowns
+            -- * Call Action List - Cooldowns
             if actionList.Cooldowns() then return true end
             -- -- Spinning Crane Kick
             -- if cast.able.spinningCraneKick() and #enemies.yards8 > 3 then
@@ -240,14 +240,14 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Tiger Palm
+            -- * Tiger Palm
             if cast.able.tigerPalm() and (buff.tigerPower.refresh() or (chi() >= chi.max() - 1) or energy() < 40) then
                 if cast.tigerPalm() then
                     ui.debug("Casting Tiger Palm")
                     return true
                 end
             end
-            -- Jab
+            -- * Jab
             if cast.able.jab() then
                 if cast.jab() then
                     ui.debug("Casting Jab")

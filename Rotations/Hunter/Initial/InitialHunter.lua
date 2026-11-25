@@ -87,7 +87,7 @@ local actionList = {}
 --------------------
 -- Action List - Extra
 actionList.Extra = function()
-    -- Hunter's Mark
+    -- * Hunter's Mark
     if ui.checked("Hunter's Mark") and cast.able.huntersMark("target") and not debuff.huntersMark.exists("target")
         and not unit.friend("target") and unit.hp("target") > 80
     then
@@ -103,7 +103,7 @@ actionList.Defensive = function()
     if ui.useDefensive() then
         -- Basic Healing Module
         module.BasicHealing()
-        -- Aspect of the Turtle
+        -- * Aspect of the Turtle
         if ui.checked("Aspect of the Turtle") and cast.able.aspectOfTheTurtle()
             and unit.inCombat() and unit.hp() < ui.value("Aspect of the Turtle")
         then
@@ -112,14 +112,14 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Exhilaration
+        -- * Exhilaration
         if ui.checked("Exhilaration") and cast.able.exhilaration() and unit.hp() < ui.value("Exhilaration") then
             if cast.exhilaration() then
                 ui.debug("Casting Exhilaration")
                 return true
             end
         end
-        -- Feign Death
+        -- * Feign Death
         if ui.checked("Feign Death") and cast.able.feignDeath()
             and unit.inCombat() and unit.hp() < ui.value("Feign Death")
         then
@@ -128,7 +128,7 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Wing Clip
+        -- * Wing Clip
         if ui.checked("Wing Clip") and cast.able.wingClip() and unit.exists(units.dyn5)
             and unit.ttd(units.dyn5) > 2 and unit.distance(units.dyn5) < 5 then
             if cast.wingClip() then
@@ -136,7 +136,7 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Disengage
+        -- * Disengage
         if ui.checked("Disengage") and cast.able.disengage("player") and unit.exists(units.dyn5)
             and unit.ttd(units.dyn5) > 2 and unit.distance(units.dyn5) < 5 then
             if cast.disengage("player") then
@@ -153,7 +153,7 @@ actionList.Interrupt = function()
         for i = 1, #enemies.yards5 do
             local thisUnit = enemies.yards5[i]
             if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
-                -- Freezing Trap
+                -- * Freezing Trap
                 if ui.checked("Freezing Trap") and cast.able.freezingTrap() then
                     for j = 1, #enemies.yards40 do
                         thisUnit = enemies.yards40[j]
@@ -171,21 +171,21 @@ end     -- End Action List - Interrupt
 actionList.PreCombat = function()
     if not unit.inCombat() and not unit.mounted() then
         if unit.valid("target") then
-            -- Steady Shot
+            -- * Steady Shot
             if cast.able.steadyShot("target") then
                 if cast.steadyShot("target") then
                     ui.debug("Casting Steady Shot [Precombat]")
                     return true
                 end
             end
-            -- Arcane Shot
+            -- * Arcane Shot
             if cast.able.arcaneShot("target") then
                 if cast.arcaneShot("target") then
                     ui.debug("Casting Arcane Shot [Precombat]")
                     return true
                 end
             end
-            -- Start Attack
+            -- * Start Attack
             if cast.able.autoShot("target") then
                 if cast.autoShot("target") then
                     ui.debug("Casting Auto Attack [Precombat]")

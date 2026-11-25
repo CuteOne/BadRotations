@@ -408,7 +408,8 @@ end
 -- Action List - Interrupts / CC
 actionList.Interrupts = function()
     if ui.useInterrupt() then
-        -- Viper Sting: drain mana off casting enemies (SV/ranged utility; not a CC break)
+        -- * Viper Sting
+        -- Drain mana off casting enemies (SV/ranged utility; not a CC break)
         if ui.checked("Viper Sting") and unit.valid(units.dyn40)
             and not unit.friend(units.dyn40)
             and unit.isCasting(units.dyn40)
@@ -421,7 +422,8 @@ actionList.Interrupts = function()
                 return true
             end
         end
-        -- Distracting Shot: redirect aggro off a friendly to the player
+        -- * Distracting Shot
+        -- Redirect aggro off a friendly to the player
         if ui.checked("Distracting Shot") then
             for i = 1, #enemies.yards40 do
                 local thisUnit = enemies.yards40[i]
@@ -504,7 +506,8 @@ actionList.Cooldowns = function()
         local bwReady  = bwKnown and cast.able.bestialWrath()
         local bwSoon   = bwKnown and not bwReady and cd.bestialWrath.remain() <= 3
         if not bwKnown then
-            -- Non-BM: no coordination needed
+            -- * Non-BM
+            -- No coordination needed
             if cast.rapidFire() then
                 ui.debug("Casting Rapid Fire [Cooldowns]")
                 return true
@@ -513,7 +516,8 @@ actionList.Cooldowns = function()
             -- BM: BW ready — fire BW first (handled below), RF on next frame
             -- fall through to BW block
         elseif not bwSoon then
-            -- BM: BW is not close — fire RF now
+            -- * BM
+            -- BW is not close — fire RF now
             if cast.rapidFire() then
                 ui.debug("Casting Rapid Fire [Cooldowns]")
                 return true
@@ -667,7 +671,7 @@ actionList.PreCombat = function()
                     end
                 end
 
-                -- Auto Shot (begins auto-attack loop)
+                -- * Auto Shot (begins auto-attack loop)
                 if cast.able.autoShot("target") then
                     if cast.autoShot("target") then
                         ui.debug("Casting Auto Shot [PreCombat]")
@@ -702,7 +706,8 @@ actionList.Melee = function()
         end
     end
 
-    -- Mongoose Bite: instant; proc-based, only usable after dodging (game engine enforces via cast.able)
+    -- * Mongoose Bite
+    -- Instant; proc-based, only usable after dodging (game engine enforces via cast.able)
     if cast.able.mongooseBite(units.dyn5) then
         if cast.mongooseBite(units.dyn5) then
             ui.debug("Casting Mongoose Bite [Melee]")
@@ -710,7 +715,8 @@ actionList.Melee = function()
         end
     end
 
-    -- Raptor Strike: queues bonus damage on next melee swing; use on cooldown.
+    -- * Raptor Strike
+    -- Queues bonus damage on next melee swing; use on cooldown.
     -- cast.able is blocked while it is already queued via the IsCurrentSpell gate
     -- in the cast framework (gateAutoRepeat), so no extra guard is needed here.
     if cast.able.raptorStrike(units.dyn5) then
@@ -720,7 +726,8 @@ actionList.Melee = function()
         end
     end
 
-    -- Counterattack: SV talent; usable after parrying; snares and damages target
+    -- * Counterattack
+    -- SV talent; usable after parrying; snares and damages target
     if cast.able.counterattack(units.dyn5) then
         if cast.counterattack(units.dyn5) then
             ui.debug("Casting Counterattack [Melee]")
@@ -728,7 +735,8 @@ actionList.Melee = function()
         end
     end
 
-    -- Wing Clip: slow the attacker while running away to create kiting distance
+    -- * Wing Clip
+    -- Slow the attacker while running away to create kiting distance
     if ui.checked("Wing Clip") and unit.moving() and cast.able.wingClip(units.dyn5)
         and not debuff.concussiveShot.exists(units.dyn5)
         and not unit.isTankInRange()
@@ -981,7 +989,8 @@ end
 -- Action List - Combat (dispatcher)
 -- Handles entry guards and context-sensitive traps, then delegates to Melee or Ranged.
 actionList.Combat = function()
-    -- Require: in combat or a valid target ready, not halted, GCD free
+    -- * Require
+    -- In combat or a valid target ready, not halted, GCD free
     if (unit.inCombat() or unit.valid(units.dyn40)) and not profileStop
         and unit.exists(units.dyn40) and cd.global.remain() == 0
     then

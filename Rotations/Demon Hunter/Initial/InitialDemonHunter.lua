@@ -72,7 +72,7 @@ local actionList = {}
 --------------------
 -- Action List - Extras
 actionList.Extras = function()
-    -- Inquisitor's Menacing Eye
+    -- * Inquisitor's Menacing Eye
     if ui.checked("Inquisitor's Menacing Eye") and not buff.gazeOfTheLegion.exists() and use.able.inquisitorsMenacingEye() then
         if use.inquisitorsMenacingEye() then
             ui.debug("Using Inquisitor's Menacing Eye")
@@ -92,7 +92,7 @@ end -- End Action List - Defensive
 actionList.Cooldowns = function()
     -- Basic Trinkets
     module.BasicTrinkets()
-    -- Fel Crystal Fragments
+    -- * Fel Crystal Fragments
     if ui.alwaysCdNever("Fel Crystal Fragments") and not buff.felCrystalInfusion.exists()
         and use.able.felCrystalFragments() and has.felCrystalFragments()
     then
@@ -101,7 +101,7 @@ actionList.Cooldowns = function()
             return true
         end
     end
-    -- Twisted Heart
+    -- * Twisted Heart
     if ui.alwaysCdNever("Twisted Heart") and not buff.twistedHeart.exists()
         and use.able.twistedHeart() and has.twistedHeart()
     then
@@ -116,7 +116,7 @@ end -- End Action List - Cooldowns
 actionList.PreCombat = function()
     if not unit.inCombat() and not unit.mounted() then
         if unit.valid("target") then
-            -- Torment
+            -- * Torment
             if cast.able.torment("target") and ui.checked("Torment") then
                 if cast.torment("target") then
                     ui.debug("Casting Torment [Pre-Pull]")
@@ -137,7 +137,7 @@ end -- End Action List - PreCombat
 
 -- Action List - Combat
 actionList.Combat = function()
-    -- Check for combat
+    -- * Check for combat
     if unit.valid("target") and cd.global.remain() == 0 then
         if unit.exists(units.dyn40) and unit.distance(units.dyn40) < 40 then
             -- Start Attack
@@ -148,23 +148,23 @@ actionList.Combat = function()
                     return true
                 end
             end
-            -- Call Action List- Cooldowns
+            -- * Call Action List- Cooldowns
             if actionList.Cooldowns() then return true end
-            -- Sigil of Flame
+            -- * Sigil of Flame
             if ui.checked("Sigil of Flame") and cast.able.sigilOfFlame("best", nil, 1, 8) and #enemies.yards5 > 0 then
                 if cast.sigilOfFlame("best", nil, 1, 8) then
                     ui.debug("Casting Sigil of Flame [Combat]")
                     return true
                 end
             end
-            -- Chaos Strike
+            -- * Chaos Strike
             if cast.able.chaosStrike() and furyDeficit < 30 then
                 if cast.chaosStrike() then
                     ui.debug("Casting Chaos Strike")
                     return true
                 end
             end
-            -- Demon's Bite
+            -- * Demon's Bite
             if cast.able.demonsBite() and furyDeficit >= 30 then
                 if cast.demonsBite() then
                     ui.debug("Casting Demon's Bite")

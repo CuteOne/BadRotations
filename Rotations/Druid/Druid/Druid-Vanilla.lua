@@ -160,7 +160,7 @@ local noShapeshiftPower
 local needsHealing
 
 -----------------
---- Functions --- -- List all profile specific custom functions here
+--- Functions ---
 -----------------
 
 -- Behind check (nil-safe)
@@ -357,7 +357,7 @@ actionList.Extra = function()
     --     return true
     -- end
 
-    -- Aquatic Form
+    -- * Aquatic Form
     if ui.checked("Aquatic Form") and not unit.inCombat() and cast.able.aquaticForm()
         and unit.swimming() and not buff.aquaticForm.exists() and not buff.prowl.exists()
         and unit.moving() and unit.movingTime() > 2 and not unit.anyInAggroRange()
@@ -375,7 +375,7 @@ actionList.Extra = function()
         end
     end
 
-    -- Travel Form
+    -- * Travel Form
     if ui.checked("Travel Form") and not unit.inCombat() and not unit.mounted()
         and unit.outdoors() and not unit.swimming() and not unit.falling() and cast.able.travelForm()
         and not buff.travelForm.exists() and not buff.prowl.exists()
@@ -411,12 +411,12 @@ actionList.Extra = function()
         and not unit.anyInAggroRange()
         and (not unit.exists("target") or unit.friend("target"))
 
-    -- Auto Shapeshift
+    -- * Auto Shapeshift
     if not keepAquatic and not needsFormBreak()
         and ((unit.moving() and unit.movingTime() > ui.value("Shift Wait Time")) or unit.inCombat() or unit.anyInAggroRange(5))
     then
         local formValue = ui.mode.forms
-        -- Bear Form
+        -- * Bear Form
         if formValue == 3 and unit.level() >= 8 and cast.able.bearForm() and not buff.bearForm.exists()
             and not (buff.markOfTheWild.refresh() and ui.checked("Mark of the Wild"))
             and not (buff.thorns.refresh() and ui.checked("Thorns"))
@@ -426,13 +426,13 @@ actionList.Extra = function()
                 return true
             end
         end
-        -- Caster Form
+        -- * Caster Form
         if formValue == 1 and (buff.bearForm.exists() or buff.catForm.exists()) then
             unit.cancelForm()
             ui.debug("Casting Caster Form")
             return true
         end
-        -- Cat Form
+        -- * Cat Form
         if (formValue == 2 or (formValue == 3 and unit.level() < 8)) and unit.level() >= 5
             and cast.able.catForm() and not buff.catForm.exists()
             and not (buff.markOfTheWild.refresh() and ui.checked("Mark of the Wild"))
@@ -444,7 +444,7 @@ actionList.Extra = function()
             end
         end
     end
-    -- Mark of the Wild
+    -- * Mark of the Wild
     if ui.checked("Mark of the Wild") then
         var.markUnit = units.buffUnit("Mark of the Wild", needsMarkOfTheWild, 40)
         if cast.able.markOfTheWild(var.markUnit) and buff.markOfTheWild.refresh(var.markUnit)
@@ -465,7 +465,7 @@ actionList.Extra = function()
             end
         end
     end
-    -- Thorns
+    -- * Thorns
     if ui.checked("Thorns") then
         var.thornUnit = units.buffUnit("Thorns", needsThorns, 40)
         if cast.able.thorns(var.thornUnit) and buff.thorns.refresh(var.thornUnit)
@@ -486,7 +486,7 @@ actionList.Extra = function()
             end
         end
     end
-    -- Omen of Clarity
+    -- * Omen of Clarity
     if ui.value("Omen of Clarity") ~= 4 and not unit.inCombat() then
         if cast.able.omenOfClarity("player") and buff.omenOfClarity.refresh("player") then
             -- Cancel form if needed to buff
@@ -508,7 +508,7 @@ end -- End Action List - Extra
 -- Action List - Defensive
 actionList.Defensive = function()
     if ui.useDefensive() then
-        -- Abolish Poison
+        -- * Abolish Poison
         if ui.checked("Abolish Poison") and cast.able.abolishPoison("player")
             and not buff.abolishPoison.exists("player") and cast.dispel.abolishPoison("player")
         then
@@ -523,7 +523,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Cure Poison
+        -- * Cure Poison
         if ui.checked("Cure Poison") and cast.able.curePoison("player")
             and (not ui.checked("Abolish Poison") --[[or not spell.known.abolishPoison()]]) and cast.dispel.curePoison("player")
         then
@@ -538,7 +538,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Remove Curse
+        -- * Remove Curse
         if ui.checked("Remove Curse") and cast.able.removeCurse("player")
             and not unit.inCombat() and cast.dispel.removeCurse("player")
         then
@@ -553,7 +553,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Barkskin
+        -- * Barkskin
         if ui.checked("Barkskin") and cast.able.barkskin()
             and unit.hp() <= ui.value("Barkskin") and unit.inCombat()
         then
@@ -562,7 +562,7 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Entangling Roots (fleeing enemies)
+        -- * Entangling Roots (fleeing enemies)
         if ui.checked("Entangling Roots") and cast.able.entanglingRoots("target")
             and unit.exists("target") and not unit.facing("target", "player") and unit.moving("target")
             and unit.valid("target") and unit.hp("target") < 100 and not debuff.entanglingRoots.exists("target")
@@ -579,7 +579,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Faerie Fire (Caster)
+        -- * Faerie Fire (Caster)
         if ui.checked("Faerie Fire") and cast.able.faerieFire("target")
             and unit.exists("target") and unit.enemy("target") and unit.canAttack("target") and not debuff.faerieFire.exists("target")
             and not unit.formActive()
@@ -590,7 +590,7 @@ actionList.Defensive = function()
                 return true
             end
         end
-        -- Nature's Grasp
+        -- * Nature's Grasp
         if ui.checked("Nature's Grasp") and cast.able.naturesGrasp()
             and not buff.naturesGrasp.exists("player") and unit.inCombat()
             and #enemies.yards10 > 0
@@ -606,7 +606,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Regrowth
+        -- * Regrowth
         if ui.checked("Regrowth") and cast.able.regrowth("player") and not cast.current.regrowth() and not unit.moving()
             and unit.hpAfterHeals() <= ui.value("Regrowth") and not buff.regrowth.exists("player")
             and (freeHeal or noShapeshiftPower)
@@ -623,7 +623,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Rejuvenation
+        -- * Rejuvenation
         if ui.checked("Rejuvenation") and not cast.current.rejuvenation("target") then
             if cast.able.rejuvenation("target") and unit.friend("target") and unit.hpAfterHeals("target") <= ui.value("Rejuvenation")
                 and unit.player("target") and buff.rejuvenation.refresh("target")
@@ -655,7 +655,7 @@ actionList.Defensive = function()
                 end
             end
         end
-        -- Healing Touch
+        -- * Healing Touch
         if ui.checked("Healing Touch") and not cast.current.healingTouch() and not unit.moving()
             and (freeHeal or noShapeshiftPower)
         then
@@ -760,7 +760,7 @@ end -- End Action List - Interrupts
 -- Action List - Cooldowns
 actionList.Cooldowns = function()
     if ui.useCDs() then
-        -- Innervate
+        -- * Innervate
         if ui.checked("Self-Innervate") and cast.able.innervate()
             and power.mana.percent() < 30
         then
@@ -774,7 +774,7 @@ end -- End Action List - Cooldowns
 
 -- Action List - Bear Form
 actionList.BearForm = function()
-    -- Enrage
+    -- * Enrage
     if cast.able.enrage() and not unit.deadOrGhost("target") and not buff.enrage.exists() and rage < 10 and unit.hp() > 80 then
         if cast.enrage() then
             ui.debug("Casting Enrage")
@@ -790,14 +790,14 @@ actionList.BearForm = function()
             return true
         end
     end
-    -- Swipe (multi-target)
+    -- * Swipe (multi-target)
     if cast.able.swipe() and ui.useAOE(8,3) then
         if cast.swipe() then
             ui.debug("Casting Swipe")
             return true
         end
     end
-    -- Maul
+    -- * Maul
     if cast.able.maul(units.dyn5) and (ui.useST(8,3) or not spell.swipe.known()) then
         if cast.maul(units.dyn5) then
             ui.debug("Casting Maul")
@@ -812,7 +812,8 @@ actionList.CatOpener = function()
     if not unit.valid("target") or unit.deadOrGhost("target") or unit.distance("target") >= 5 then return false end
     if unit.player("target") then return false end
 
-    -- Tiger's Fury gating: if enabled+known and we're at full energy, cast it before opening.
+    -- * Tiger's Fury gating
+    -- If enabled+known and we're at full energy, cast it before opening.
     if ui.checked("Tiger's Fury") and spell.tigersFury.known() and energy == 100 and not buff.tigersFury.exists() then
         if cast.able.tigersFury() and cast.tigersFury() then
             ui.debug("Casting Tiger's Fury [Opener]")
@@ -823,9 +824,9 @@ actionList.CatOpener = function()
 
     local opener = ui.value("Cat Opener")
 
-    -- Stealth Opener
+    -- * Stealth Opener
     if buff.prowl.exists() then
-        -- Pounce (Opener 1)
+        -- * Pounce (Opener 1)
         if opener == 1 and cast.able.pounce() then
             if cast.pounce("target") then
                 ui.debug("Casting Pounce [Stealth Opener]")
@@ -833,7 +834,7 @@ actionList.CatOpener = function()
             end
         end
 
-        -- Ravage from behind (Opener 2 or fallback)
+        -- * Ravage from behind (Opener 2 or fallback)
         if (opener == 2 or (opener <= 1 and not spell.pounce.known()))
             and cast.able.ravage() and isBehind("target", "player")
         then
@@ -843,7 +844,7 @@ actionList.CatOpener = function()
             end
         end
 
-        -- Shred from behind (Opener 3 or fallback)
+        -- * Shred from behind (Opener 3 or fallback)
         if (opener == 3 or (opener <= 2 and not spell.ravage.known()))
             and cast.able.shred() and isBehind("target", "player") and not unit.facing("target", "player")
         then
@@ -853,7 +854,7 @@ actionList.CatOpener = function()
             end
         end
 
-        -- Rake (Opener 4 or fallback)
+        -- * Rake (Opener 4 or fallback)
         if ui.checked("Rake") and (opener == 4 or (opener <= 3 and not spell.shred.known()))
             and cast.able.rake()
         then
@@ -863,7 +864,7 @@ actionList.CatOpener = function()
             end
         end
 
-        -- Claw (ultimate fallback)
+        -- * Claw (ultimate fallback)
         if ((opener == 4 and not ui.checked("Rake")) or (opener < 4 and not spell.rake.known())) and cast.able.claw() then
             if cast.claw("target") then
                 ui.debug("Casting Claw [Stealth Opener]")
@@ -888,7 +889,7 @@ actionList.CatOpener = function()
                 end
             end
         end
-        -- Claw (fallback)
+        -- * Claw (fallback)
         if cast.able.claw() and (not spell.shred.known() or not behindTarget) then
             if cast.claw("target") then
                 ui.debug("Casting Claw [Opener]")
@@ -911,7 +912,7 @@ actionList.CatForm = function()
         end
     end
 
-    -- Tiger's Fury
+    -- * Tiger's Fury
     if ui.checked("Tiger's Fury") and cast.able.tigersFury() and buff.catForm.exists() and energy == 100
         and not buff.tigersFury.exists()
     then
@@ -921,7 +922,7 @@ actionList.CatForm = function()
         end
     end
 
-    -- Faerie Fire (Feral)
+    -- * Faerie Fire (Feral)
     if ui.checked("Faerie Fire") and cast.able.faerieFireFeral() and unit.enemy(units.dyn5) and unit.canAttack(units.dyn5)
         and not debuff.faerieFireFeral.exists(units.dyn5)
         and not unit.isElemental(units.dyn5)
@@ -935,14 +936,14 @@ actionList.CatForm = function()
 
     -- 5 Combo Points - Finishers
     if comboPoints == 5 and not finish then
-        -- Ferocious Bite (low energy)
+        -- * Ferocious Bite (low energy)
         if cast.able.ferociousBite(units.dyn5) and energy >= 35 and energy < 60 then
             if cast.ferociousBite(units.dyn5) then
                 ui.debug("Casting Ferocious Bite")
                 return true
             end
         end
-        -- Rip
+        -- * Rip
         if ui.checked("Rip") and cast.able.rip() and unit.ttd(units.dyn5) > 6 and debuff.rip.refresh(units.dyn5) then
             if cast.rip(units.dyn5) then
                 ui.debug("Casting Rip")
@@ -951,7 +952,7 @@ actionList.CatForm = function()
         end
     end
 
-    -- Combo Point Builders
+    -- * Combo Point Builders
     if (comboPoints < 5 or energy >= 60 or freeDPS) and not finish then
         -- Ravage (from Prowl)
         local behindRavage = isBehind(units.dyn5, "player")
@@ -962,7 +963,7 @@ actionList.CatForm = function()
                 return true
             end
         end
-        -- Rake
+        -- * Rake
         if ui.checked("Rake") and cast.able.rake() and debuff.rake.refresh(units.dyn5)
             and (unit.ttd(units.dyn5) <= 3 or not spell.ferociousBite.known())
             and not freeDPS
@@ -986,7 +987,7 @@ actionList.CatForm = function()
                 end
             end
         end
-        -- Claw (not behind)
+        -- * Claw (not behind)
         if cast.able.claw() and (not spell.shred.known() or not behindDyn5) then
             if cast.claw(units.dyn5) then
                 ui.debug("Casting Claw")
@@ -998,14 +999,14 @@ end -- End Action List - Cat Form
 
 -- Action List - Caster Form
 actionList.CasterForm = function()
-    -- Moonfire
+    -- * Moonfire
     if cast.able.moonfire(units.dyn40AOE) and debuff.moonfire.refresh(units.dyn40AOE) then
         if cast.moonfire(units.dyn40AOE) then
             ui.debug("Casting Moonfire")
             return true
         end
     end
-    -- Starfire (if available)
+    -- * Starfire (if available)
     if cast.able.starfire() and not unit.moving() and cast.able.starfire() and unit.level() >= 20
         and (debuff.moonfire.exists(units.dyn40AOE) or not spell.moonfire.known())
         and (not cast.last.starfire() or cast.timeSinceLast.starfire() > unit.gcd(true) + 0.5)
@@ -1015,7 +1016,7 @@ actionList.CasterForm = function()
             return true
         end
     end
-    -- Wrath
+    -- * Wrath
     if cast.able.wrath() and not unit.moving()
         and (unit.level() < 20 or not spell.starfire.known())
         and (debuff.moonfire.exists(units.dyn40AOE) or not spell.moonfire.known())
@@ -1032,7 +1033,7 @@ end -- End Action List - Caster Form
 actionList.PreCombat = function()
     if not unit.inCombat() and not (unit.flying() or unit.mounted()) then
         if not (buff.prowl.exists() or buff.shadowmeld.exists()) then
-            -- Prowl
+            -- * Prowl
             if ui.checked("Prowl") and cast.able.prowl("player") and buff.catForm.exists() and unit.enemyNear(20) and ui.mode.prowl == 1
                 and not buff.prowl.exists() and not unit.resting()
             then
@@ -1045,7 +1046,7 @@ actionList.PreCombat = function()
         if unit.valid("target") then
             local formValue = ui.mode.forms
             local thisDistance = unit.distance("target") or 99
-            -- Wrath
+            -- * Wrath
             if not unit.moving() and not (buff.catForm.exists() or buff.bearForm.exists() or buff.direBearForm.exists()) and thisDistance < 30 then
                 if cast.able.wrath("target") and (unit.level() < 2 or not cast.last.wrath() or cast.timeSinceLast.wrath() > unit.gcd(true) + 0.5) then
                     if cast.wrath("target") then
@@ -1055,25 +1056,25 @@ actionList.PreCombat = function()
                 end
             end
             if thisDistance < 5 then
-                -- Cat Opener (Stealth + Non-Stealth)
+                -- * Cat Opener (Stealth + Non-Stealth)
                 if actionList.CatOpener() then return true end
-                -- Bear Form
+                -- * Bear Form
                 if formValue == 3 and buff.bearForm.exists() then
-                    -- Enrage
+                    -- * Enrage
                     if cast.able.enrage() and not unit.deadOrGhost("target") and not buff.enrage.exists() and rage < 10 then
                         if cast.enrage() then
                             ui.debug("Casting Enrage [Precombat]")
                             return true
                         end
                     end
-                    -- Swipe
+                    -- * Swipe
                     if cast.able.swipe() and ui.useAOE(8,3) then
                         if cast.swipe() then
                             ui.debug("Casting Swipe [Precombat]")
                             return true
                         end
                     end
-                    -- Maul
+                    -- * Maul
                     if cast.able.maul(units.dyn5) and (ui.useST(8,3) or not spell.swipe.known()) then
                         if cast.maul(units.dyn5) then
                             ui.debug("Casting Maul [Precombat]")
@@ -1081,7 +1082,7 @@ actionList.PreCombat = function()
                         end
                     end
                 end
-                -- Auto Attack (do not break Prowl)
+                -- * Auto Attack (do not break Prowl)
                 if not buff.prowl.exists() and not cast.auto.autoAttack() and unit.valid("target") and not unit.deadOrGhost("target") and unit.distance("target") < 5 then
                     unit.startAttack()
                     ui.debug("Casting Auto Attack [Precombat]")
@@ -1099,14 +1100,14 @@ actionList.Combat = function()
         ------------------------
         --- In Combat - Main ---
         ------------------------
-        -- Start Attack (do not break Prowl)
+        -- * Start Attack (do not break Prowl)
         if not buff.prowl.exists() and unit.exists(units.dyn5) and not cast.auto.autoAttack() and not unit.deadOrGhost("target") then
             unit.startAttack()
             ui.debug("Casting Auto Attack")
             return true
         end
 
-        -- Wait for swing if in melee range
+        -- * Wait for swing if in melee range
         if unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
             local swing = unit.swing() or 0
             -- ui.debug("Swing Timer: " .. tostring(swing) .. " | Distance: " .. tostring(unit.distance(units.dyn5)))
@@ -1116,10 +1117,10 @@ actionList.Combat = function()
             end
         end
 
-        -- Call Action List - Cooldowns
+        -- * Call Action List - Cooldowns
         if actionList.Cooldowns() then return true end
 
-        -- Last Form restoration
+        -- * Last Form restoration
         if ui.checked("Last Form") and lastForm ~= nil
             and (((unit.moving() and unit.movingTime() > 2 and (not spell.travelForm.known() or not ui.checked("Travel Form")))
                 or (unit.inCombat() or unit.anyInAggroRange(5)) and ((unit.exists("target") and not unit.friend("target")) or not unit.exists("target")))
@@ -1139,18 +1140,18 @@ actionList.Combat = function()
             end
         end
 
-        -- Call Action List - Bear Form
+        -- * Call Action List - Bear Form
         if formValue == 3 and buff.bearForm.exists() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
             if actionList.BearForm() then return true end
         end
 
-        -- Call Action List - Cat Form
+        -- * Call Action List - Cat Form
         if formValue == 2 and buff.catForm.exists() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
             if buff.prowl.exists() and actionList.CatOpener() then return true end
             if actionList.CatForm() then return true end
         end
 
-        -- Call Action List - Caster Form
+        -- * Call Action List - Caster Form
         if formValue == 1 and not (buff.catForm.exists() or buff.bearForm.exists() or buff.direBearForm.exists()) then
             if actionList.CasterForm() then return true end
         end

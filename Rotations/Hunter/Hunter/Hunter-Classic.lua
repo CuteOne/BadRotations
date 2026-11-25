@@ -58,7 +58,7 @@ local profileStop
 local actionList = {}
 
 -----------------
---- Functions --- -- List all profile specific custom functions here
+--- Functions ---
 -----------------
 
 
@@ -107,7 +107,7 @@ actionList.PreCombat = function()
             local thisDistance = unit.distance("target") or 99
 
             if thisDistance < 5 then
-                -- Auto Attack
+                -- * Auto Attack
                 if not cast.auto.autoAttack() and unit.valid("target") and not unit.deadOrGhost("target") and unit.distance("target") < 5 then
                     unit.startAttack()
                     ui.debug("Casting Auto Shot [Precombat]")
@@ -124,7 +124,7 @@ actionList.Combat = function()
         ------------------------
         --- In Combat - Main ---
         ------------------------
-        -- Start Attack
+        -- * Start Attack
         if unit.exists(units.dyn5) and not cast.auto.autoAttack() and not unit.deadOrGhost("target") then
             unit.startAttack()
             ui.debug("Casting Auto Shot")
