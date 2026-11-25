@@ -651,10 +651,12 @@ local function updateState()
     end
     local pick = var.cleavePick
     var.cleavePick = nil
-    for i = 1, cleave and #cleave or 0 do
-        if pick ~= nil and unit.isUnit(cleave[i], pick) then
-            var.cleavePick, dyn5 = cleave[i], cleave[i]
-            break
+    if cleave and pick ~= nil then
+        for i = 1, #cleave do
+            if unit.isUnit(cleave[i], pick) then
+                var.cleavePick, dyn5 = cleave[i], cleave[i]
+                break
+            end
         end
     end
     -- Combo points sit on the unit they were built on (Forever): the melee pick's, your target or not
@@ -730,7 +732,8 @@ local function updateState()
         local canSpend = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
         var.fleeChase = not othersInMelee and chase and canSpend and true or false
         -- Already out of form (a heal, say) while the wait runs: stay out rather than shift in and straight back
-        fleeWaiting = not othersInMelee and waiting and canSpend and not buff.bearForm.exists() and not buff.catForm.exists()
+        fleeWaiting = (not othersInMelee and waiting and canSpend and not buff.bearForm.exists() and not buff.catForm.exists())
+            and true or false
     end
     if fleeWaiting then activeForm = casterForm() end
     -- Caster Form is fighting your target from range for a Bear or Cat player: the Caster list sticks to it
@@ -961,7 +964,7 @@ actionList.Defensive = function()
         end
         local other = healOther("swiftmend", threshold, hasHot) -- then the Heal Others pick
         if other and casterCast("swiftmend", other, "Swiftmend" .. onName(other), freeHeal, false, true) then return true end
-        other = regrowthNow and healOther("regrowth", threshold, noRegrowth)
+        other = regrowthNow and healOther("regrowth", threshold, noRegrowth) or nil
         if other and casterCast("regrowth", other, "Regrowth" .. onName(other), freeHeal, false, true) then return true end
     end
     -- * Healing Touch (out of combat)
