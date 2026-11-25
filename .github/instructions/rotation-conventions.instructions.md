@@ -31,11 +31,11 @@ Every section in this order, each under its `--- Name ---` banner, and nothing d
 4. **Locals**: the file-level values, one per line with a short note. Values worth seeing in game (state kept between ticks) go in `var`, the profile API's shared table, which you can inspect with Dev Mode on (`/dump br.api.profile.var`). Never `local var = {}`: that hides it.
 5. **Functions**: every helper, grouped under `-- * Group` headings. None are defined further down.
 6. **State** (only when needed): one `updateState()` that works out what's true this tick (picks, modes, swaps) in `-- * Part` blocks. `runRotation` calls it once, before the lists; lists never call it.
-7. **Action Lists**: only `actionList.Name = function()`. Values a list needs are worked out at its top, never between casts. A list that dispatches (Combat) only picks which list runs.
+7. **Action Lists**: only `actionList.Name = function()`. Values a list needs are worked out at its top, never between casts. A list that dispatches (Combat) picks which list runs; only actions every list shares (auto attack, a charge in) stay in it.
 8. **Rotation**: `runRotation` sets the per-tick locals, calls `units.get`/`enemies.get` and `updateState()`, then the lists in order.
 9. `registerRotation({...})`.
 
-Each action in a list is one block: a `-- * Spell Name` heading, at most one line saying the rule (the sim or SimC line it follows, if any), then the cast with `ui.debug("Casting <Spell> [<List>]")` and `return true`. Comments state the rule, never its history: incidents and dates go in the commit message.
+Each action in a list is one block: a `-- * Spell Name` heading, at most one line saying the rule (the sim or SimC line it follows, if any), then the cast with `ui.debug("Casting <Spell> [<List or reason>]")` and `return true`. Comments state the rule, never its history: incidents and dates go in the commit message.
 
 Before writing a helper, look for it in the profile API. A helper that isn't about this profile's own choices (it would serve other profiles too, or can be made general) is a push-down candidate: when working on BR itself, propose moving it to the profile API (System/API), or to System/Functions with an API entry for profiles to reach it, and drop the profile copy. When helping with someone's own profile, report it instead (see "Stay at profile level").
 
