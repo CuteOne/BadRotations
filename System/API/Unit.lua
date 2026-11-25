@@ -663,6 +663,26 @@ br.api.build.unit = function(api)
         return br.engines.cast:isBehindMistrusted(thisUnit or "target")
     end
 
+    --- In front of the unit with a behind-only opener (Ravage, Shred, Ambush, Backstab): whether to wait for you to
+    -- step behind it. Stealthed: for as long as you keep moving; not stealthed: up to 4 sec. Over once you stand
+    -- still 1.5 sec, and never while the unit attacks you or the game has refused a behind cast on it. Once over it
+    -- stays over for that unit (unit.behindWaitRestart starts it again).
+    -- @function unit.behindWait
+    -- @param[opt="target"] thisUnit The unit to get behind
+    -- @return boolean True while the wait runs
+    -- @return boolean True on the call that starts a wait while you are on the move (for a debug line)
+    -- @usage if not unit.isBehind("target") and unit.behindWait("target") then return false end -- wait for Shred
+    unit.behindWait = function(thisUnit)
+        return br.functions.unit:isBehindWait(thisUnit or "target")
+    end
+
+    --- Start unit.behindWait's wait over (you left melee range, say)
+    -- @function unit.behindWaitRestart
+    -- @return nil
+    unit.behindWaitRestart = function()
+        return br.functions.unit:restartBehindWait()
+    end
+
     --- Check if a unit is behind another unit
     -- @function unit.isBehind
     -- @param thisUnit The unit being checked for facing (typically the target), defaults to "target" if nil

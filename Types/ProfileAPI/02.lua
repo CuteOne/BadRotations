@@ -429,6 +429,22 @@ function C59.inVehicle() end
 ---@return boolean
 function C59.behindRefused(thisUnit) end
 
+--- In front of the unit with a behind-only opener (Ravage, Shred, Ambush, Backstab): whether to wait for you to
+--- step behind it. Stealthed: for as long as you keep moving; not stealthed: up to 4 sec. Over once you stand
+--- still 1.5 sec, and never while the unit attacks you or the game has refused a behind cast on it. Once over it
+--- stays over for that unit (unit.behindWaitRestart starts it again).
+--- ```lua
+--- if not unit.isBehind("target") and unit.behindWait("target") then return false end -- wait for Shred
+--- ```
+---@param thisUnit? string The unit to get behind
+---@return boolean # True while the wait runs
+---@return boolean # True on the call that starts a wait while you are on the move (for a debug line)
+function C59.behindWait(thisUnit) end
+
+--- Start unit.behindWait's wait over (you left melee range, say)
+---@return nil
+function C59.behindWaitRestart() end
+
 --- Check if a unit is behind another unit
 ---@param thisUnit? string The unit being checked for facing (typically the target), defaults to "target" if nil
 ---@param otherUnit? string The reference unit (typically "player"), defaults to "player" if nil
@@ -12016,16 +12032,3 @@ function C65.timer(timerName, interval) end
 ---@field willOfTheIllidari boolean # true while the talent is taken
 
 
-
-
----@class BR.Retail.DemonHunter.Vengeance.totem.Element : BR.totem.Element.Base, BR.Keys.Retail.DemonHunter.Vengeance.Totems<BR.totem.Element.TotemName>
-
----@class BR.Retail.DemonHunter.Vengeance.totem : BR.totem.Base, BR.Keys.Elements<BR.Retail.DemonHunter.Vengeance.totem.Element>
-
-
-
-
----@class BR.Retail.DemonHunter.Vengeance.use.able : BR.use.able.Base, BR.Keys.Retail.DemonHunter.Vengeance.Items<BR.use.able.Item>
-
----@class BR.Retail.DemonHunter.Vengeance.use : BR.use.Base, BR.Keys.Retail.DemonHunter.Vengeance.Items<BR.use.Item>
----@field able BR.Retail.DemonHunter.Vengeance.use.able

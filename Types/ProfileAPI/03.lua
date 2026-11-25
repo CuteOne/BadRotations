@@ -5,6 +5,19 @@
 -- The profile API as the Lua language server sees it, so the editor completes and documents what
 -- profiles use. The game never loads these files.
 
+
+---@class BR.Retail.DemonHunter.Vengeance.totem.Element : BR.totem.Element.Base, BR.Keys.Retail.DemonHunter.Vengeance.Totems<BR.totem.Element.TotemName>
+
+---@class BR.Retail.DemonHunter.Vengeance.totem : BR.totem.Base, BR.Keys.Elements<BR.Retail.DemonHunter.Vengeance.totem.Element>
+
+
+
+
+---@class BR.Retail.DemonHunter.Vengeance.use.able : BR.use.able.Base, BR.Keys.Retail.DemonHunter.Vengeance.Items<BR.use.able.Item>
+
+---@class BR.Retail.DemonHunter.Vengeance.use : BR.use.Base, BR.Keys.Retail.DemonHunter.Vengeance.Items<BR.use.Item>
+---@field able BR.Retail.DemonHunter.Vengeance.use.able
+
 ---@class BR.Keys.Retail.Druid.Feral.Abilities<T>
 ---@field aessinasRenewal T
 ---@field ancestralCall T

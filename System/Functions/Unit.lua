@@ -1200,6 +1200,37 @@ function unit:restartFleeingAway()
 	fleeWait = nil
 end
 
+-- In front of thisUnit with a behind-only opener (Ravage, Shred, Ambush, Backstab): time to step behind it. True while
+-- the wait runs: stealthed, for as long as you keep moving (getting behind can mean walking around a pack); not
+-- stealthed, up to BEHIND_WAIT seconds. Over once you have stood still BEHIND_STILL seconds, and never while thisUnit
+-- attacks you or the game has refused a behind cast on it (no spot to wait for). Over stays over for that unit; another
+-- unit starts a new wait. The second result is true on the call that starts one while you are on the move.
+-- local waiting, started = br.functions.unit:isBehindWait("target")
+local BEHIND_WAIT, BEHIND_STILL = 4, 1.5
+local behindWait
+function unit:isBehindWait(thisUnit)
+	local victim = br.game.UnitTarget(thisUnit)
+	if victim ~= nil and br.game.UnitIsUnit(victim, "player") then return false, false end
+	if br.engines.cast:isBehindMistrusted(thisUnit) then return false, false end
+	local guid, now = unit:getUnitGUID(thisUnit), br.game.GetTime()
+	local w, started = behindWait, false
+	if w == nil or w.guid ~= guid then
+		w = { guid = guid, since = now }
+		behindWait = w
+		started = br.functions.misc:getStandingTime() <= BEHIND_STILL
+	end
+	if not w.over then
+		local stealthed = br.game.IsStealthed ~= nil and br.game.IsStealthed() == true
+		w.over = (not stealthed and now - w.since > BEHIND_WAIT) or br.functions.misc:getStandingTime() > BEHIND_STILL
+	end
+	return not w.over, started
+end
+
+-- Start isBehindWait's wait over (you left melee range, say: the time to get behind starts again on reaching it)
+function unit:restartBehindWait()
+	behindWait = nil
+end
+
 -- True for a unit not worth an ability: a totem, or anything one average white hit kills (a ward can be Mechanical,
 -- so health, not type). The auto attack takes it.
 -- if not br.functions.unit:isFodder("target") then
