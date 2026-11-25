@@ -3891,39 +3891,39 @@
 ---@field soulShards T
 
 ---@class BR.Keys.Totems<T>
----@field capacitorTotem T
----@field diseaseCleansingTotem T
----@field earthElementalTotem T
----@field earthbindTotem T
+---@field capacitor T
+---@field diseaseCleansing T
+---@field earthElemental T
+---@field earthbind T
 ---@field earthquake T
----@field fireElementalTotem T
----@field fireNovaTotem T
----@field fireResistanceTotem T
+---@field fireElemental T
+---@field fireNova T
+---@field fireResistance T
 ---@field flameShock T
----@field flametongueTotem T
----@field frostResistanceTotem T
----@field graceOfAirTotem T
----@field groundingTotem T
----@field healingStreamTotem T
----@field healingTideTotem T
----@field magmaTotem T
----@field manaSpringTotem T
----@field manaTideTotem T
----@field natureResistanceTotem T
----@field poisonCleansingTotem T
----@field searingTotem T
----@field sentryTotem T
----@field stoneclawTotem T
----@field stoneskinTotem T
----@field stormlashTotem T
----@field strengthOfEarthTotem T
+---@field flametongue T
+---@field frostResistance T
+---@field graceOfAir T
+---@field grounding T
+---@field healingStream T
+---@field healingTide T
+---@field magma T
+---@field manaSpring T
+---@field manaTide T
+---@field natureResistance T
+---@field poisonCleansing T
+---@field searing T
+---@field sentry T
+---@field stoneclaw T
+---@field stoneskin T
+---@field stormlash T
+---@field strengthOfEarth T
 ---@field totemOfWrath T
----@field tranquilAirTotem T
----@field tremorTotem T
----@field windfuryTotem T
----@field windwalkTotem T
----@field windwallTotem T
----@field wrathOfAirTotem T
+---@field tranquilAir T
+---@field tremor T
+---@field windfury T
+---@field windwalk T
+---@field windwall T
+---@field wrathOfAir T
 
 ---@class BR.talent.rank
 ---@field aFeastOfSouls integer
@@ -5718,7 +5718,7 @@ function C1.stackMax(thisUnit, sourceUnit) end
 --- Checks if a spell can be cast based on various parameters.
 --- The function name is dynamically generated based on the spell name.
 ---@class BR.cast.able.Spell
----@overload fun(thisUnit?: string, castType?: string, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
+---@overload fun(thisUnit?: string, castType?: string|number, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
 ---@field aoe fun(range?: number, minUnits?: number, unit?: string): boolean
 ---@field cone fun(range?: number, angle?: number, minUnits?: number): boolean
 ---@field dead fun(unit?: string): boolean
@@ -5737,7 +5737,7 @@ local C3 = {}
 --- Checks if a spell can be cast by its ID based on various parameters.
 ---@param spellID? number The ID of the spell to check.
 ---@param thisUnit? string The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
----@param castType? string Defines the type of AoE or special cast conditions.
+---@param castType? string|number Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
 ---@param minUnits? number Minimum number of units needed to be hit by AoE spell.
 ---@param effectRng? number The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
 ---@param predict? boolean|number ground: true to predict enemy movement. cone: its angle in degrees;
@@ -5749,7 +5749,7 @@ function C3.id(spellID, thisUnit, castType, minUnits, effectRng, predict, predic
 --- Checks if a spell can be cast by its Name based on various parameters.
 ---@param spellName? string The Name of the spell to check.
 ---@param thisUnit? string The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
----@param castType? string Defines the type of AoE or special cast conditions.
+---@param castType? string|number Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
 ---@param minUnits? number Minimum number of units needed to be hit by AoE spell.
 ---@param effectRng? number The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
 ---@param predict? boolean|number ground: true to predict enemy movement. cone: its angle in degrees;
@@ -5922,7 +5922,7 @@ local C17 = {}
 --- end
 --- ```
 ---@class BR.cast.opener.Spell
----@overload fun(thisUnit?: string, castType?: string, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
+---@overload fun(thisUnit?: string, castType?: string|number, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
 ---@field aoe fun(range?: number, minUnits?: number, unit?: string): boolean
 ---@field cone fun(range?: number, angle?: number, minUnits?: number): boolean
 ---@field dead fun(unit?: string): boolean
@@ -6002,7 +6002,7 @@ local C23 = {}
 --- cast.consecration.rank(1).aoe(8, 3)           -- the forms work at a rank, and on cast.able / cast.opener
 --- ```
 ---@class BR.cast.Spell
----@overload fun(thisUnit?: string, castType?: string, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
+---@overload fun(thisUnit?: string, castType?: string|number, minUnits?: number, effectRng?: number, predict?: boolean|number, predictPad?: boolean, enemies?: table): boolean
 ---@field aoe fun(range?: number, minUnits?: number, unit?: string): boolean
 ---@field cone fun(range?: number, angle?: number, minUnits?: number): boolean
 ---@field dead fun(unit?: string): boolean
@@ -6045,7 +6045,7 @@ function C27.form(formIndex) end
 --- Cast a spell by its ID based on various parameters.
 ---@param spellID? number The ID of the spell to cast.
 ---@param thisUnit? string The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
----@param castType? string Defines the type of AoE or special cast conditions.
+---@param castType? string|number Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
 ---@param minUnits? number Minimum number of units needed to be hit by AoE spell.
 ---@param effectRng? number The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
 ---@param predict? boolean|number ground: true to predict enemy movement. cone: its angle in degrees;
@@ -6065,7 +6065,7 @@ function C27.macro(macroText, associatedSpellID, lockDuration) end
 --- Cast a spell by its Name based on various parameters.
 ---@param spellName? string The name of the spell to cast.
 ---@param thisUnit? string The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
----@param castType? string Defines the type of AoE or special cast conditions.
+---@param castType? string|number Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
 ---@param minUnits? number Minimum number of units needed to be hit by AoE spell.
 ---@param effectRng? number The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
 ---@param predict? boolean|number ground: true to predict enemy movement. cone: its angle in degrees;

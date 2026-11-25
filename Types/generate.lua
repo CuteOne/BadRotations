@@ -75,7 +75,11 @@ local function collectSets(lists, heroSpecs)
                     elseif kind == "imbues" then sets.imbues[key] = true
                     elseif kind == "items" then sets.items[key] = true
                     elseif kind == "totem" and type(value) == "table" then
-                        for totemKey in pairs(value) do sets.totems[totemKey] = true end
+                        -- the short name the totem API builds (System/API/Totem.lua): searingTotem -> searing
+                        for totemKey in pairs(value) do
+                            local short = totemKey:gsub("Totem$", "")
+                            sets.totems[short:sub(1, 1):lower() .. short:sub(2)] = true
+                        end
                     end
                 end
             end

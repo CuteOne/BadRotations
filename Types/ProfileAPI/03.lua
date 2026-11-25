@@ -9631,33 +9631,33 @@
 ---@field wrathstone T
 
 ---@class BR.Keys.TBC.Shaman.Totems<T>
----@field diseaseCleansingTotem T
----@field earthElementalTotem T
----@field earthbindTotem T
----@field fireElementalTotem T
----@field fireNovaTotem T
----@field fireResistanceTotem T
----@field flametongueTotem T
----@field frostResistanceTotem T
----@field graceOfAirTotem T
----@field groundingTotem T
----@field healingStreamTotem T
----@field magmaTotem T
----@field manaSpringTotem T
----@field manaTideTotem T
----@field natureResistanceTotem T
----@field poisonCleansingTotem T
----@field searingTotem T
----@field sentryTotem T
----@field stoneclawTotem T
----@field stoneskinTotem T
----@field strengthOfEarthTotem T
+---@field diseaseCleansing T
+---@field earthElemental T
+---@field earthbind T
+---@field fireElemental T
+---@field fireNova T
+---@field fireResistance T
+---@field flametongue T
+---@field frostResistance T
+---@field graceOfAir T
+---@field grounding T
+---@field healingStream T
+---@field magma T
+---@field manaSpring T
+---@field manaTide T
+---@field natureResistance T
+---@field poisonCleansing T
+---@field searing T
+---@field sentry T
+---@field stoneclaw T
+---@field stoneskin T
+---@field strengthOfEarth T
 ---@field totemOfWrath T
----@field tranquilAirTotem T
----@field tremorTotem T
----@field windfuryTotem T
----@field windwallTotem T
----@field wrathOfAirTotem T
+---@field tranquilAir T
+---@field tremor T
+---@field windfury T
+---@field windwall T
+---@field wrathOfAir T
 
 ---@class BR.TBC.Shaman.talent.rank
 

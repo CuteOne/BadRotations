@@ -6821,21 +6821,21 @@ function C65.timer(timerName, interval) end
 ---@field wrathstone T
 
 ---@class BR.Keys.MOP.Shaman.Totems<T>
----@field capacitorTotem T
----@field earthElementalTotem T
----@field earthbindTotem T
+---@field capacitor T
+---@field earthElemental T
+---@field earthbind T
 ---@field earthquake T
----@field fireElementalTotem T
+---@field fireElemental T
 ---@field flameShock T
----@field groundingTotem T
----@field healingStreamTotem T
----@field healingTideTotem T
----@field magmaTotem T
----@field manaTideTotem T
----@field searingTotem T
----@field stormlashTotem T
----@field tremorTotem T
----@field windwalkTotem T
+---@field grounding T
+---@field healingStream T
+---@field healingTide T
+---@field magma T
+---@field manaTide T
+---@field searing T
+---@field stormlash T
+---@field tremor T
+---@field windwalk T
 
 ---@class BR.MOP.Shaman.talent.rank
 ---@field ancestralGuidance integer
@@ -7298,21 +7298,21 @@ function C65.timer(timerName, interval) end
 ---@field wrathstone T
 
 ---@class BR.Keys.MOP.Shaman.Enhancement.Totems<T>
----@field capacitorTotem T
----@field earthElementalTotem T
----@field earthbindTotem T
+---@field capacitor T
+---@field earthElemental T
+---@field earthbind T
 ---@field earthquake T
----@field fireElementalTotem T
+---@field fireElemental T
 ---@field flameShock T
----@field groundingTotem T
----@field healingStreamTotem T
----@field healingTideTotem T
----@field magmaTotem T
----@field manaTideTotem T
----@field searingTotem T
----@field stormlashTotem T
----@field tremorTotem T
----@field windwalkTotem T
+---@field grounding T
+---@field healingStream T
+---@field healingTide T
+---@field magma T
+---@field manaTide T
+---@field searing T
+---@field stormlash T
+---@field tremor T
+---@field windwalk T
 
 ---@class BR.MOP.Shaman.Enhancement.talent.rank
 ---@field ancestralGuidance integer
