@@ -27,7 +27,7 @@ end
 function lootEngine:sellGreys()
 	for _, grey in ipairs(greyItems()) do
 		br.game.C_Container.PickupContainerItem(grey.Bag, grey.Slot)
-		br.game.PickupMerchantItem()
+		br.game.PickupMerchantItem(0) -- with an item on the cursor: sells it
 	end
 	br.ui.chatOverlay:Show("Sold Greys.")
 end

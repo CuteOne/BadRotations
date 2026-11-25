@@ -311,7 +311,7 @@ if not lootEngine.metaTable then
 		-- click interrupted it)
 		local _, _, sentAt = br.engines.cast:getLastSend()
 		if sentAt and br.game.GetTime() - sentAt < br.functions.misc:getRoundTripHold() then return end
-		if br.game.IsMounted("player") then return end                                                  -- don't loot while mounted
+		if br.game.IsMounted() then return end                                                  -- don't loot while mounted
 		if br.game.GetUnitSpeed("player") > 0 then return end                                            -- don't loot while moving
 		if br.game.UnitIsDeadOrGhost("player") then return end                                           -- don't loot while dead
 
