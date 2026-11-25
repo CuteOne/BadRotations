@@ -411,8 +411,18 @@ actionList.Pull = function()
             -- * Ravage
             if unit.isBehind("target") then
                 if cast.ravage("target") then say("ravage", "Opener") return true end
-            elseif ui.checked("Pounce") then
-                if cast.pounce("target") then say("pounce", "Opener") return true end
+            else
+                -- In front, in reach: time to step behind it for Ravage while you keep moving (unit.behindWait),
+                -- then Pounce. The wait starts on reaching melee range.
+                if distance >= 5 then
+                    unit.behindWaitRestart()
+                elseif spell.ravage.known() and unit.behindWait("target") then
+                    return false
+                end
+                -- * Pounce
+                if ui.checked("Pounce") then
+                    if cast.pounce("target") then say("pounce", "Opener") return true end
+                end
             end
             -- Before Ravage / Pounce (32 / 36): the rotation's builder breaks Prowl
             if distance < 5 and actionList.CatBuild("target") then return true end
@@ -642,7 +652,7 @@ local function runRotation()
     wantForm = formWanted()
     noteCatEntry()
 
-    if ui.pause() or ui.mode.rotation == 4 or unit.mounted() or unit.flying() or unit.taxi() then return true end
+    if ui.mode.rotation == 4 then return true end -- BR itself skips paused, mounted, flying, taxi and dead ticks
     -- Travel, Aquatic, Flight or Moonkin Form: where you go is yours
     if inOther then return true end
 
