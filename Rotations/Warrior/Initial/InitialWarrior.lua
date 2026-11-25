@@ -221,7 +221,7 @@ actionList.Combat = function()
             --     end
             -- end
             -- Start Attack
-            if not cast.auto.autoAttack(units.dyn5) and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
+            if not cast.auto.autoAttack() and unit.exists(units.dyn5) and unit.distance(units.dyn5) < 5 then
                 if cast.autoAttack(units.dyn5) then
                     ui.debug("Casting Auto Attack")
                     return true

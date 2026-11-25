@@ -255,7 +255,7 @@ actionList.Defensive = function()
         if ui.checked("Sigil of Misery - AoE") and cast.able.sigilOfMisery()
             and #enemies.yards8 >= ui.value("Sigil of Misery - AoE") and unit.inCombat()
         then
-            if cast.sigilOfMisery("best", false, ui.value("Sigil of Misery - AoE"), 8) then
+            if cast.sigilOfMisery("best", nil, ui.value("Sigil of Misery - AoE"), 8) then
                 ui.debug("Casting Sigil of Misery [AOE]")
                 return true
             end

@@ -154,8 +154,8 @@ actionList.Combat = function()
             -- Call Action List- Cooldowns
             if actionList.Cooldowns() then return true end
             -- Sigil of Flame
-            if ui.checked("Sigil of Flame") and cast.able.sigilOfFlame("best", false, 1, 8) and #enemies.yards5 > 0 then
-                if cast.sigilOfFlame("best", false, 1, 8) then
+            if ui.checked("Sigil of Flame") and cast.able.sigilOfFlame("best", nil, 1, 8) and #enemies.yards5 > 0 then
+                if cast.sigilOfFlame("best", nil, 1, 8) then
                     ui.debug("Casting Sigil of Flame [Combat]")
                     return true
                 end

@@ -241,7 +241,7 @@ actionList.Extras = function()
     -- Blessing of Freedom
     if ui.checked("Blessing of Freedom") then
         var.freedomUnit = getHealUnitOption("Blessing of Freedom")
-        if cast.able.blessingOfFreedom(var.freedomUnit) and cast.noControl.blessingOfFreedom(var.freedomUnit) and unit.distance(var.freedomUnit) < 40 then
+        if cast.able.blessingOfFreedom(var.freedomUnit) and cast.noControl.blessingOfFreedom() and unit.distance(var.freedomUnit) < 40 then
             if cast.blessingOfFreedom(var.freedomUnit) then
                 ui.debug("Casting Blessing of Freedom")
                 return true

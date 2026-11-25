@@ -120,7 +120,7 @@ actionList.PreCombat = function()
             -- Corruption
             if cast.able.corruption("target") and ui.checked("Use Corruption")
                 and debuff.corruption.refresh("target") and not unit.moving()
-                and cast.timeSinceLast.corruption("target") > unit.gcd(true) + 2
+                and cast.timeSinceLast.corruption() > unit.gcd(true) + 2
             then
                 if cast.corruption("target") then
                     ui.debug("Casting Corruption [Precombat]")
