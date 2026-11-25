@@ -6,12 +6,6 @@ local debuff = debuff --[[@as BR.TBC.Druid.debuff]]
 local equiped = equiped --[[@as BR.TBC.Druid.equiped]]
 local spell = spell --[[@as BR.TBC.Druid.spell]]
 
------------------
---- Constants ---
------------------
--- Seconds from reaching melee range that the opener waits to get behind the target for Ravage (waitForRavage)
-local RAVAGE_WAIT = 3
-
 ---------------
 --- Toggles ---
 ---------------
@@ -300,20 +294,15 @@ local function maulReserve(thisUnit)
     return reserve
 end
 
--- Ravage from Prowl is worth waiting for only while it can still happen: Ravage known, the target not
--- attacking you (it faces you on the server, so you can't get behind it), the energy there or one tick
--- away, and for at most RAVAGE_WAIT sec since reaching melee range (time to step behind it). Standing
--- still in front of it for over a second means opening from there. Then the opener falls back.
+-- Ravage from Prowl is worth waiting for only while it can still happen: Ravage known, the energy there or one tick
+-- away, and, in front of the target, while you step behind it (unit.behindWait: not while it attacks you, over once
+-- you stand still). Then the opener falls back.
 local function waitForRavage(behind)
-    if not spell.ravage.known() or unit.isUnit("targettarget", "player") then return false end
+    if not spell.ravage.known() then return false end
     local cost = cast.cost.ravage()
     if energy() < cost and (energy() + 20 < cost or timeToNextEnergyTick() > 1) then return false end
-    local guid = unit.guid("target")
-    if var.ravageWait == nil or var.ravageWait.guid ~= guid then
-        var.ravageWait = { guid = guid, since = util.time() }
-    end
-    if util.time() - var.ravageWait.since > RAVAGE_WAIT then return false end
-    return behind or unit.standingTime() <= 1
+    if behind then return not unit.isUnit("targettarget", "player") end -- the energy is a tick away
+    return unit.behindWait("target")
 end
 
 --------------------
@@ -924,7 +913,7 @@ end -- End Action List - Bear Form
 actionList.CatOpener = function()
     if not buff.catForm.exists() then return false end
     if not unit.valid("target") or unit.deadOrGhost("target") or unit.distance("target") >= 5 then
-        var.ravageWait = nil -- the wait starts again on reaching melee range
+        unit.behindWaitRestart() -- the wait starts again on reaching melee range
         return false
     end
     if unit.player("target") then return false end
