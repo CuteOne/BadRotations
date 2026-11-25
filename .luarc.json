@@ -58,7 +58,8 @@
     "workspace": {
         "ignoreDir": [
             "Libs",
-            "3rd Party Files"
+            "3rd Party Files",
+            ".tests"
         ]
     }
 }
