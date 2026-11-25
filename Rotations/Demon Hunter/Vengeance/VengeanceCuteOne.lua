@@ -252,7 +252,7 @@ actionList.Defensive = function()
         if ui.checked("Sigil of Misery - AoE") and cast.able.sigilOfMisery()
             and #enemies.yards8 >= ui.value("Sigil of Misery - AoE") and unit.inCombat()
         then
-            if cast.sigilOfMisery("best", false, ui.value("Sigil of Misery - AoE"), 8) then
+            if cast.sigilOfMisery("best", nil, ui.value("Sigil of Misery - AoE"), 8) then
                 ui.debug("Casting Sigil of Misery [AOE]")
                 return true
             end
@@ -269,7 +269,7 @@ actionList.Defensive = function()
         if ui.checked("Sigil of Chains - AoE") and cast.able.sigilOfChains()
             and #enemies.yards8 >= ui.value("Sigil of Chains - AoE") and unit.inCombat()
         then
-            if cast.sigilOfChains("best", false, ui.value("Sigil of Chains - AoE"), 8) then
+            if cast.sigilOfChains("best", nil, ui.value("Sigil of Chains - AoE"), 8) then
                 ui.debug("Casting Sigil of Chains [AOE]")
                 return true
             end
@@ -327,11 +327,11 @@ actionList.Precombat = function()
         -- Battle Scarred Augment Rune
         -- augmentation
         if ui.checked("Augment Rune") and var.inRaid and not buff.battleScarredAugmentation.exists()
-            and use.able.augmentation() and var.lastRune + unit.gcd(true) < var.getTime()
+            and use.able.augmentation() and var.lastRune + unit.gcd(true) < util.time()
         then
             if use.augmentation() then
                 ui.debug("Using Augment Rune")
-                var.lastRune = var.getTime()
+                var.lastRune = util.time()
                 return true
             end
         end
