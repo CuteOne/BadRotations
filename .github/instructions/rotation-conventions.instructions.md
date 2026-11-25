@@ -26,8 +26,9 @@ When helping someone with their own profile (unless they say they are working on
 
 Every section in this order, each under its `--- Name ---` banner, and nothing defined outside its section:
 1. A header of 1-3 lines saying what the profile is, then the generated `-- Editor types:` block.
-2. **Toggles**, then **Options**.
-3. **Constants**: every tuning table, yard value and fixed list (`UPPER_CASE` names).
+2. **Constants**: every tuning table, yard value and fixed list (`UPPER_CASE` names). They come before Toggles so the
+   toggles and options can use them too.
+3. **Toggles**, then **Options**.
 4. **Locals**: the file-level values, one per line with a short note. Values worth seeing in game (state kept between ticks) go in `var`, the profile API's shared table, which you can inspect with Dev Mode on (`/dump br.api.profile.var`). Never `local var = {}`: that hides it.
 5. **Functions**: every helper, grouped under `-- * Group` headings. None are defined further down.
 6. **State** (only when needed): one `updateState()` that works out what's true this tick (picks, modes, swaps) in `-- * Part` blocks. `runRotation` calls it once, before the lists; lists never call it.
