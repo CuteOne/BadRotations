@@ -8,12 +8,6 @@
 --   * Shifting Power: 55% of base mana on an 8 sec cooldown (live build; 16 sec in the beta).
 --   * Hurricane has no cooldown; Nature's Grasp and Shifting Power work while shapeshifted.
 
----------------
---- Toggles ---
----------------
--- ui.toggle(name, { modes = { ... }, key = ... }) adds a button to the toggle bar.
--- Each mode is { name = ..., icon = ..., overlay = ..., tip = ... }; clicking cycles them and the first
--- is the default. Every field is listed in System/UI/Toggles/ToggleFunctions.lua.
 -- Editor types: the keys of Forever Druid's spell lists (written by Types/generate.lua)
 local buff = buff --[[@as BR.Forever.Druid.buff]]
 local cast = cast --[[@as BR.Forever.Druid.cast]]
@@ -22,6 +16,9 @@ local debuff = debuff --[[@as BR.Forever.Druid.debuff]]
 local spell = spell --[[@as BR.Forever.Druid.spell]]
 local talent = talent --[[@as BR.Forever.Druid.talent]]
 
+---------------
+--- Toggles ---
+---------------
 local function toggles()
     ui.toggle("Rotation", { key = "RightShift", modes = {
         { name = "Auto",   icon = "swipe",        overlay = "Automatic Rotation",       tip = "Swaps between Single and Multiple based on number of enemies within 8 yards." },
@@ -57,11 +54,6 @@ end
 ---------------
 --- Options ---
 ---------------
--- ui.section(name) starts a group of options; pass it to each option after it.
--- br.ui:checkbox, br.ui:spinner and br.ui:dropdown take the section, the option's name, then any
--- settings to change from their defaults. Spinners and dropdowns have a checkbox unless
--- checkbox = false; checked = true starts it ticked. Every field is listed in System/UI/Elements.
--- Read them in the rotation with ui.checked("Name") and ui.value("Name").
 local function options()
     local section = ui.section("General")
     ui.spinner(section, "Shift Wait Time", { value = 2, max = 5, step = 1, checkbox = false,
@@ -166,6 +158,83 @@ local function options()
     section = ui.section("Druid Debug")
 end
 
+-----------------
+--- Constants ---
+-----------------
+-- Feral Charge reaches from CHARGE_MIN to CHARGE_MAX yards
+local CHARGE_MIN, CHARGE_MAX = 8, 25
+-- Out of form for another buff, buffs are renewed early from this share of their duration left (buffShare)
+local BUFF_EARLY_SHARE = 0.5
+-- After leaving a form for a heal, Forms waits this long for the heal to go out (casterCast)
+local HEAL_SHIFT_HOLD = 1.5
+-- After a shift to Bear for a Bash, Forms leaves you in Bear this long (the shift's global cooldown and the Bash):
+-- it runs before the interrupts and would shift straight back to the toggle's form
+local BASH_SHIFT_HOLD = 2.5
+-- Caster DoTs spread to other enemies, up to MAX_DOTS of each
+local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
+-- Mana Use choices (ui.value)
+local MANA_CONSERVE, MANA_BURN = 1, 3
+-- Aquatic Form: no live hostile target within AQUATIC_TARGET + lead yards; lead is AQUATIC_LEAD to shift in, 0 to
+-- stay in (the gap stops flip-flopping)
+local AQUATIC_TARGET, AQUATIC_LEAD = 30, 5
+-- A Travel or Aquatic Form BR sent shows within this many seconds; one that shows without a send is yours
+local TRAVEL_SENT_WINDOW = 2
+-- The toggle's forms that have a shapeshift spell
+local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { key = "catForm", name = "Cat Form" },
+    moonkin = { key = "moonkinForm", name = "Moonkin Form" } }
+-- Stealth openers, in the Cat Opener option's order: the chosen one, else the next one learned, down to Claw.
+-- Ravage and Shred need you behind the target.
+local STEALTH_OPENERS = { "pounce", "ravage", "shred", "rake", "claw" }
+local STEALTH_OPENER_NAMES = { pounce = "Pounce", ravage = "Ravage", shred = "Shred", rake = "Rake", claw = "Claw" }
+local OPENS_BEHIND = { ravage = true, shred = true }
+-- In front of the target, time to step behind it for Ravage or Shred: while you keep moving in Prowl (out of Prowl
+-- up to STEALTH_WAIT seconds), then the next opener that works from the front. Not while it attacks you, and over
+-- once you've stood still for STEALTH_STILL seconds.
+local STEALTH_WAIT, STEALTH_STILL = 4, 1.5
+-- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
+-- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
+--   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
+--                     60 and with Clearcasting 45, on every build.
+--   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
+--   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
+--   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
+local CAT_TUNING = {
+    zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
+    zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
+    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
+    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+}
+-- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
+--   ripCP             Rip on these combo points (no 5th)
+--   rakeLife          Rake on an enemy living longer than this
+--   biteCP            the fight-end Bite on these combo points
+--   bite              a mid-fight Bite { Energy, with Clearcasting, Rip seconds left }; nil: none
+--   builderEnergy     the paid builder at 5 combo points from this Energy
+--   switchCP          at most these combo points for a switch to Rake or Rip another (they go with the switch)
+--   spread            spread Rake in short pulls
+--   switchOnRip       switch only while this one has Rip, onto one living 12+ sec
+local CLEAVE_TUNING = {
+    [2] = {
+        zeroClaw  = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        zeroShred = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        oneBF     = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
+        twoClaw   = { ripCP = 3, rakeLife = 4, biteCP = 5, builderEnergy = 60, switchCP = 2 },
+        twoShred  = { ripCP = 4, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+    [3] = {
+        zeroClaw  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 30, 2 } },
+        zeroShred = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        oneBF     = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
+        twoClaw   = { ripCP = 3, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
+        twoShred  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
+    },
+}
+-- Yards outside the nearest aggro radius at which Prowl goes up, and how near a neutral or tagged target first (see PreCombat)
+local PROWL_LEAD, PROWL_NEUTRAL = 1, 8
+-- Prowl before attacking: one the game didn't put up within this many seconds isn't sent again for that target
+local PROWL_RETRY = 1.5
+
 --------------
 --- Locals ---
 --------------
@@ -174,7 +243,6 @@ local comboPoints
 local energy
 local mana
 local rage
-local var = {}
 -- General Locals - Common Non-BR API Locals used in profiles
 local haltProfile
 -- Profile Specific Locals - Any custom to profile locals
@@ -194,130 +262,7 @@ local travelling
 -----------------
 --- Functions --- -- List all profile specific custom functions here
 -----------------
--- Feral Charge reaches from CHARGE_MIN to CHARGE_MAX yards
-local CHARGE_MIN, CHARGE_MAX = 8, 25
-
--- The Bear Form charge this character has: Forever's Feral Charge (Bear) once learned, else Feral Charge
-local function bearChargeKey()
-    return spell.feralChargeBear.known() and "feralChargeBear" or "feralCharge"
-end
-
--- Feral Charge (Bear) at your target from 8-25 yards to engage (option)
-local function bearChargeEngage(label)
-    local dist = unit.distance("target") or 99
-    if not (ui.checked("Feral Charge - Engage") and buff.bearForm.exists() and dist >= CHARGE_MIN and dist < CHARGE_MAX) then
-        return false
-    end
-    local chargeKey = bearChargeKey()
-    if cast.able[chargeKey]("target") and cast[chargeKey]("target") then
-        ui.debug("Casting Feral Charge" .. label)
-        return true
-    end
-    return false
-end
-
--- You stand behind thisUnit, out of its sight
-local function behindOf(thisUnit)
-    return unit.isBehind(thisUnit, "player") and not unit.facing(thisUnit, "player")
-end
-
--- Feral Charge (Cat) can go at thisUnit now (the Combat charge and the flee chase share it)
-local function catChargeReady(thisUnit)
-    local dist = unit.distance(thisUnit)
-    return ui.checked("Feral Charge (Cat)") and buff.catForm.exists() and not buff.prowl.exists()
-        and dist >= CHARGE_MIN and dist < CHARGE_MAX and cast.able.feralChargeCat(thisUnit)
-end
-
--- Caster Form, or Moonkin Form once it's learned (option)
-local function casterForm()
-    return (ui.checked("Moonkin Form") and spell.moonkinForm.known()) and "moonkin" or "caster"
-end
-
--- Resolve the Forms toggle (Auto/Caster/Cat/Bear) into a form we can actually use. A forced form
--- that isn't learned yet falls back to Caster; Caster becomes Moonkin once it's learned (option).
-local function resolveForm()
-    local mode = ui.mode.forms
-    local hasCat = spell.catForm.known()
-    local hasBear = spell.bearForm.known()
-    local form = "caster"
-    if mode == 1 then
-        if hasBear and unit.role("player") == "TANK" then form = "bear"
-        elseif hasCat then form = "cat"
-        elseif hasBear then form = "bear" end
-    elseif mode == 3 and hasCat then form = "cat"
-    elseif mode == 4 and hasBear then form = "bear" end
-    if form == "caster" then form = casterForm() end
-    return form
-end
-
--- Out of form for one buff, renew the others early too (up to half their duration left), so each buff doesn't cost
--- its own form break. Only when BR shifts back afterwards (Cat, Bear or Travel Form): Caster pays no shift.
-local BUFF_EARLY_SHARE = 0.5
-local function buffShare()
-    if inForm or buff.moonkinForm.exists() then return nil end
-    if activeForm == "cat" or activeForm == "bear" or var.travelMode then return BUFF_EARLY_SHARE end
-    return nil
-end
-
--- Gift of the Wild counts as Mark of the Wild (the game refuses a Mark over it)
-local function needsMarkOfTheWild(thisUnit)
-    -- anyone's Gift: buff.exists counts only your own casts on other players by default
-    if buff.giftOfTheWild.exists(thisUnit, "any") and not buff.giftOfTheWild.refresh(thisUnit) then return false end
-    return buff.markOfTheWild.refresh(thisUnit, nil, buffShare())
-end
-
-local function needsThorns(thisUnit)
-    return buff.thorns.refresh(thisUnit, nil, buffShare())
-end
-
--- Your health (after heals on their way) is at or below an enabled self-heal's threshold
-local function healthLow()
-    local hp = unit.hpAfterHeals()
-    return (ui.checked("Rejuvenation") and hp <= ui.value("Rejuvenation"))
-        or (ui.checked("Regrowth") and hp <= ui.value("Regrowth"))
-        or (ui.checked("Healing Touch") and hp <= ui.value("Healing Touch"))
-end
-
--- healthLow, and you heal yourself here (Self Heal In Group)
-local function healWanted()
-    if unit.inGroup() and not ui.checked("Self Heal In Group") and unit.groupHealer() then return false end
-    return healthLow()
-end
-
--- Casts a Caster Form spell, leaving the form first when it blocks the spell (Cat, Bear, Travel and Aquatic block
--- every caster spell, Moonkin blocks heals). free: Clearcasting pays for it; emergency: leave even without the mana
--- to shift back. After leaving for a heal, Forms waits HEAL_SHIFT_HOLD for it to go out.
--- While travelling, only a heal at the Healing Touch threshold leaves the form; the rest waits until you stop.
--- A Travel Form left out of combat puts BR in travelling mode (var.travelMode, see Forms): back to it once you move on.
-local HEAL_SHIFT_HOLD = 1.5
--- After a shift to Bear for a Bash, Forms leaves you in Bear this long (the shift's global cooldown and the Bash):
--- it runs before the interrupts and would shift straight back to the toggle's form
-local BASH_SHIFT_HOLD = 2.5
-local function casterCast(spellKey, thisUnit, label, free, emergency, isHeal)
-    if inForm or (isHeal and buff.moonkinForm.exists()) then
-        if travelling and not (isHeal and unit.hpAfterHeals(thisUnit) <= ui.value("Healing Touch")) then return false end
-        local fromTravel = buff.travelForm.exists() and not unit.inCombat()
-        local left = unit.cancelFormFor(spell[spellKey], free, emergency)
-        if left and isHeal then var.leftFormForHealAt = util.time() end
-        if left and fromTravel then var.travelMode = true end
-        return left
-    end
-    if cast[spellKey](thisUnit) then
-        if isHeal then var.leftFormForHealAt = nil end
-        ui.debug("Casting " .. label)
-        return true
-    end
-    return false
-end
-
--- Another friendly player to heal (Heal Others option) at or below threshold, passing extra and castable for spellKey
--- (nil: castable or not); nil if none or the Heal Others Key isn't held
-local function healOther(spellKey, threshold, extra)
-    return units.castOn("Heal Others", function(thisUnit)
-        return unit.hpAfterHeals(thisUnit) <= threshold and (extra == nil or extra(thisUnit))
-    end, spellKey and cast.able[spellKey] or nil, { self = false, others = var.healOthersKey })
-end
-
+-- * Targets
 -- An enemy you may act on now: any, or only your target while targetOnly (out of combat or in Prowl)
 local function mayFight(thisUnit)
     return not targetOnly or unit.isUnit(thisUnit, "target")
@@ -326,6 +271,20 @@ end
 -- " on <name>" for a cast on someone else, for the debug label
 local function onName(thisUnit)
     return thisUnit == "player" and "" or (" on " .. unit.name(thisUnit))
+end
+
+-- " [why]" for a debug line
+local function tag(why) return type(why) == "string" and (" [" .. why .. "]") or "" end
+
+-- You stand behind thisUnit, out of its sight
+local function behindOf(thisUnit)
+    return unit.isBehind(thisUnit, "player") and not unit.facing(thisUnit, "player")
+end
+
+-- Your target is a live hostile within yards: you're going to fight it (a corpse you looted doesn't count)
+local function hostileTargetWithin(yards)
+    return unit.valid("target") and not unit.deadOrGhost("target") and not unit.friend("target")
+        and (unit.distance("target") or 99) < yards
 end
 
 -- Bear filler: another enemy in Swipe's reach without Faerie Fire that will live long enough to matter
@@ -351,8 +310,6 @@ local function hibernateTarget(thisUnit)
         and unit.isTanking(thisUnit) and cast.able.hibernate(thisUnit)
 end
 
--- Caster DoTs spread to other enemies, up to MAX_DOTS of each
-local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
 
 -- Another enemy fighting you without your DoT that lives long enough for it, and isn't asleep or otherwise controlled
 -- (damage would break it)
@@ -363,8 +320,133 @@ local function dotSpreadTarget(key, thisUnit)
         and cast.able[key](thisUnit)
 end
 
--- Mana Use choices (ui.value)
-local MANA_CONSERVE, MANA_BURN = 1, 3
+-- * Forms
+-- Caster Form, or Moonkin Form once it's learned (option)
+local function casterForm()
+    return (ui.checked("Moonkin Form") and spell.moonkinForm.known()) and "moonkin" or "caster"
+end
+
+-- Resolve the Forms toggle (Auto/Caster/Cat/Bear) into a form we can actually use. A forced form
+-- that isn't learned yet falls back to Caster; Caster becomes Moonkin once it's learned (option).
+local function resolveForm()
+    local mode = ui.mode.forms
+    local hasCat = spell.catForm.known()
+    local hasBear = spell.bearForm.known()
+    local form = "caster"
+    if mode == 1 then
+        if hasBear and unit.role("player") == "TANK" then form = "bear"
+        elseif hasCat then form = "cat"
+        elseif hasBear then form = "bear" end
+    elseif mode == 3 and hasCat then form = "cat"
+    elseif mode == 4 and hasBear then form = "bear" end
+    if form == "caster" then form = casterForm() end
+    return form
+end
+
+-- The mana to shift back into the toggle's Cat or Bear Form after Aquatic or Travel Form
+local function shiftBackCost()
+    if activeForm == "cat" then return cast.cost.catForm() end
+    if activeForm == "bear" then return cast.cost.bearForm() end
+    return 0
+end
+
+-- Swimming where Aquatic Form fits: the option on, no mob within its aggro radius + lead, and no live hostile target
+local function aquaticSwim(lead)
+    if not (ui.checked("Aquatic Form") and unit.swimming()) or unit.anyInAggroRange(lead) then return false end
+    return not hostileTargetWithin(AQUATIC_TARGET + lead)
+end
+
+-- Travel or Aquatic Form, sent by BR (recorded, so it isn't taken for yours)
+local function castTravelForm(key, label)
+    -- Travel Form only works outdoors
+    if key == "travelForm" and not unit.outdoors() then return false end
+    if cast[key]() then
+        var.travelSent = { key = key, at = util.time() }
+        ui.debug("Casting " .. label)
+        return true
+    end
+    return false
+end
+
+-- Travelling mode (var.travelMode): you shifted into Travel or Aquatic Form yourself, or BR left one for a cast out of
+-- combat. BR keeps you in the one for the ground under you: Travel on land, Aquatic in water (at the surface too: you
+-- drift in and out), and never shifts into the Forms toggle's form meanwhile. Ends in combat (see runRotation).
+local function travelForms()
+    if unit.swimming() then
+        if not (spell.aquaticForm.known() and unit.moving()) or buff.aquaticForm.exists() or not cast.able.aquaticForm() then return false end
+        if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.aquaticForm) end
+        return castTravelForm("aquaticForm", "Aquatic Form [travelling]")
+    end
+    if not unit.moving() or unit.falling() or buff.travelForm.exists() or not cast.able.travelForm() then return false end
+    if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.travelForm) end
+    return castTravelForm("travelForm", "Travel Form [travelling]")
+end
+
+-- Casts a Caster Form spell, leaving the form first when it blocks the spell (Cat, Bear, Travel and Aquatic block
+-- every caster spell, Moonkin blocks heals). free: Clearcasting pays for it; emergency: leave even without the mana
+-- to shift back. After leaving for a heal, Forms waits HEAL_SHIFT_HOLD for it to go out.
+-- While travelling, only a heal at the Healing Touch threshold leaves the form; the rest waits until you stop.
+-- A Travel Form left out of combat puts BR in travelling mode (var.travelMode, see Forms): back to it once you move on.
+local function casterCast(spellKey, thisUnit, label, free, emergency, isHeal)
+    if inForm or (isHeal and buff.moonkinForm.exists()) then
+        if travelling and not (isHeal and unit.hpAfterHeals(thisUnit) <= ui.value("Healing Touch")) then return false end
+        local fromTravel = buff.travelForm.exists() and not unit.inCombat()
+        local left = unit.cancelFormFor(spell[spellKey], free, emergency)
+        if left and isHeal then var.leftFormForHealAt = util.time() end
+        if left and fromTravel then var.travelMode = true end
+        return left
+    end
+    if cast[spellKey](thisUnit) then
+        if isHeal then var.leftFormForHealAt = nil end
+        ui.debug("Casting " .. label)
+        return true
+    end
+    return false
+end
+
+-- * Buffs
+-- Out of form for one buff, renew the others early too (up to half their duration left), so each buff doesn't cost
+-- its own form break. Only when BR shifts back afterwards (Cat, Bear or Travel Form): Caster pays no shift.
+local function buffShare()
+    if inForm or buff.moonkinForm.exists() then return nil end
+    if activeForm == "cat" or activeForm == "bear" or var.travelMode then return BUFF_EARLY_SHARE end
+    return nil
+end
+
+-- Gift of the Wild counts as Mark of the Wild (the game refuses a Mark over it)
+local function needsMarkOfTheWild(thisUnit)
+    -- anyone's Gift: buff.exists counts only your own casts on other players by default
+    if buff.giftOfTheWild.exists(thisUnit, "any") and not buff.giftOfTheWild.refresh(thisUnit) then return false end
+    return buff.markOfTheWild.refresh(thisUnit, nil, buffShare())
+end
+
+local function needsThorns(thisUnit)
+    return buff.thorns.refresh(thisUnit, nil, buffShare())
+end
+
+-- * Healing and mana
+-- Your health (after heals on their way) is at or below an enabled self-heal's threshold
+local function healthLow()
+    local hp = unit.hpAfterHeals()
+    return (ui.checked("Rejuvenation") and hp <= ui.value("Rejuvenation"))
+        or (ui.checked("Regrowth") and hp <= ui.value("Regrowth"))
+        or (ui.checked("Healing Touch") and hp <= ui.value("Healing Touch"))
+end
+
+-- healthLow, and you heal yourself here (Self Heal In Group)
+local function healWanted()
+    if unit.inGroup() and not ui.checked("Self Heal In Group") and unit.groupHealer() then return false end
+    return healthLow()
+end
+
+-- Another friendly player to heal (Heal Others option) at or below threshold, passing extra and castable for spellKey
+-- (nil: castable or not); nil if none or the Heal Others Key isn't held
+local function healOther(spellKey, threshold, extra)
+    return units.castOn("Heal Others", function(thisUnit)
+        return unit.hpAfterHeals(thisUnit) <= threshold and (extra == nil or extra(thisUnit))
+    end, spellKey and cast.able[spellKey] or nil, { self = false, others = var.healOthersKey })
+end
+
 
 -- The heal mana is kept back for: Regrowth once known, Healing Touch before
 local function healCost()
@@ -389,8 +471,281 @@ local function spendOnDamage(spellKey, thisUnit)
     return manaWhy
 end
 
--- " [why]" for a debug line
-local function tag(why) return type(why) == "string" and (" [" .. why .. "]") or "" end
+-- * Bear Form
+
+-- The Bear Form charge this character has: Forever's Feral Charge (Bear) once learned, else Feral Charge
+local function bearChargeKey()
+    return spell.feralChargeBear.known() and "feralChargeBear" or "feralCharge"
+end
+
+-- Feral Charge (Bear) at your target from 8-25 yards to engage (option)
+local function bearChargeEngage(label)
+    local dist = unit.distance("target") or 99
+    if not (ui.checked("Feral Charge - Engage") and buff.bearForm.exists() and dist >= CHARGE_MIN and dist < CHARGE_MAX) then
+        return false
+    end
+    local chargeKey = bearChargeKey()
+    if cast.able[chargeKey]("target") and cast[chargeKey]("target") then
+        ui.debug("Casting Feral Charge" .. label)
+        return true
+    end
+    return false
+end
+
+-- * Cat Form
+-- Feral Charge (Cat) can go at thisUnit now (the Combat charge and the flee chase share it)
+local function catChargeReady(thisUnit)
+    local dist = unit.distance(thisUnit)
+    return ui.checked("Feral Charge (Cat)") and buff.catForm.exists() and not buff.prowl.exists()
+        and dist >= CHARGE_MIN and dist < CHARGE_MAX and cast.able.feralChargeCat(thisUnit)
+end
+
+local function stealthWait(spellName)
+    if unit.isUnit("targettarget", "player") then return false end
+    -- The game refused it from where BR counts as behind: no spot BR could wait for, open from the front now
+    if unit.behindRefused("target") then return false end
+    local guid, now = unit.guid("target"), util.time()
+    local w = var.stealthWait
+    if w == nil or w.guid ~= guid then
+        w = { guid = guid, since = now }
+        var.stealthWait = w
+        if unit.standingTime() <= STEALTH_STILL then
+            ui.debug((buff.prowl.exists() and "Stealth Opener: while you move, time to get behind %s for %s"
+                or ("Opener: up to " .. STEALTH_WAIT .. " s to get behind %s for %s")):format(unit.name("target") or "target", spellName))
+        end
+    end
+    -- In Prowl no time limit while you move: getting behind can mean walking around the pack
+    if not w.over then
+        w.over = (not buff.prowl.exists() and now - w.since > STEALTH_WAIT) or unit.standingTime() > STEALTH_STILL
+    end
+    return not w.over
+end
+
+-- The opener's pick can't go out yet: short of its Energy, hold everything else for it (var.openerHold); refused for
+-- another reason, the rotation goes on. Returns false.
+local function openerWaits(key)
+    if energy < cast.cost[key]() then var.openerHold = true end
+    return false
+end
+
+-- The opening hit on your target is still to come (none of your combo points, Rake or Rip on it, no opener sent):
+-- however the fight started, the first hit is the Cat Opener's, ahead of Faerie Fire
+local function openerPending()
+    local guid = unit.guid("target")
+    if guid == nil then return false end
+    -- your target's combo points, not BR's melee pick's (comboPoints): the pick may be another mob
+    if var.openedGUID ~= guid and (power.comboPoints("target") > 0 or debuff.rake.exists("target") or debuff.rip.exists("target")) then
+        var.openedGUID = guid
+    end
+    return var.openedGUID ~= guid
+end
+
+-- The enemies in melee fighting you or your group (no fodder) that you face: a Cat cleave at 2 or 3 of them. One
+-- behind you can't be hit, and BR doesn't turn you.
+local function cleavePack()
+    local pack = {}
+    for i = 1, #enemies.yards5 do
+        local thisUnit = enemies.yards5[i]
+        if not unit.fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit)
+            and unit.facing(thisUnit)
+        then
+            pack[#pack + 1] = thisUnit
+        end
+    end
+    return pack
+end
+
+
+-- The row for your talents
+local function catBuild(bloodFrenzy, clawBuilds)
+    if bloodFrenzy == 1 then return "oneBF" end
+    if bloodFrenzy == 0 then return clawBuilds and "zeroClaw" or "zeroShred" end
+    return clawBuilds and "twoClaw" or "twoShred"
+end
+
+-- The paid builder goes now rather than pooling Energy (tune: the CAT_TUNING row; cl: the cleave row, if any)
+local function paidBuilderFits(cp, tune, cl)
+    if tune.builderCP == true then return true end
+    if cl then return cp < 5 or energy >= cl.builderEnergy end
+    return energy >= 60 or cp < tune.builderCP
+end
+
+-- Another enemy of the cleave pack (cleave) to move to, or nil (the sim's switch rules). Spreading Rake: in a pull of
+-- up to 20 sec (time in combat and the longest time to die in the pack), on the talents it spreads on, with 2 enemies
+-- only while your Rake can run out before this one dies: one without your Rake, when this one has it, that lives past
+-- cl.rakeLife. Otherwise, at cl.switchCP combo points or fewer (the ones here go with the switch): that, or one
+-- without your Rip when this one has it, that lives 8+ sec; on the Shred tuning only while this one has Rip, onto one
+-- living 12+ sec.
+local function cleaveSwitch(thisUnit, cl, ttd)
+    local rakeUp, ripUp = debuff.rake.exists(thisUnit), debuff.rip.exists(thisUnit)
+    if not (rakeUp or ripUp) then return nil end
+    -- A Rake this one still needs goes on it first (else two mobs can send the pick back and forth every tick)
+    if not rakeUp and ttd > cl.rakeLife and not noBleeds(thisUnit) then return nil end
+    local longest = 0
+    for i = 1, #cleave do longest = math.max(longest, unit.ttd(cleave[i])) end
+    local spread = cl.spread and unit.combatTime() + longest <= 20
+        and (#cleave == 3 or ttd >= debuff.rake.remain(thisUnit))
+    if not spread and comboPoints > cl.switchCP then return nil end
+    for i = 1, #cleave do
+        local other = cleave[i]
+        if not unit.isUnit(other, thisUnit) and not noBleeds(other) then
+            local life = unit.ttd(other)
+            local needsRake = rakeUp and not debuff.rake.exists(other) and life > cl.rakeLife
+            if spread then
+                if needsRake then return other end
+            else
+                local needsRip = ripUp and not debuff.rip.exists(other) and life >= 8
+                if (needsRake or needsRip) and (not cl.switchOnRip or (ripUp and life >= 12)) then return other end
+            end
+        end
+    end
+    return nil
+end
+
+-- * Prowl
+-- A neutral or tagged mob doesn't notice you coming: Prowl only for your target, at PROWL_NEUTRAL yards, closing in
+local function prowlForQuietTarget()
+    if not unit.exists("target") or not unit.canAttack("target") or unit.deadOrGhost("target") then return false end
+    if not (unit.reaction("target") == 4 or unit.tapDenied("target")) then return false end
+    return (unit.distance("target") or 99) < PROWL_NEUTRAL and unit.closing("target")
+end
+
+-- Always Prowl before attacking if possible: your target in melee range out of combat (not a player) gets Prowl first,
+-- closing in or not. One the game didn't put up within PROWL_RETRY seconds isn't sent again for that target.
+local function prowlBeforeAttack()
+    if not unit.valid("target") or unit.deadOrGhost("target") or unit.player("target") then return false end
+    if (unit.distance("target") or 99) >= 5 then return false end
+    local sent = var.prowlBeforeAttack
+    return not (sent and sent.guid == unit.guid("target") and util.time() - sent.at > PROWL_RETRY)
+end
+
+-------------
+--- State ---
+-------------
+-- What is true this tick (picks, forms, swaps), worked out once before the action lists run
+local function updateState()
+    -- * Targets
+    -- Out of combat or in Prowl, attacks go only to your target; BR's picks of other mobs wait for combat out of Prowl
+    targetOnly = not unit.inCombat() or buff.prowl.exists()
+    dyn5, dyn30 = units.dyn5, units.dyn30AOE
+    if targetOnly then
+        local valid = unit.valid("target") and not unit.deadOrGhost("target")
+        local targetDistance = valid and unit.distance("target") or 99
+        dyn5 = valid and targetDistance < 5 and "target" or nil
+        dyn30 = valid and targetDistance < 30 and "target" or nil
+    end
+    -- Cat cleave (the sim's): 2 or 3 enemies fighting you in melee, while BR may pick other enemies (Targeting Mode).
+    -- The Cat list's switch (var.cleavePick) stays the melee pick while it's one of them.
+    cleave = nil
+    if not targetOnly and buff.catForm.exists() and units.picking() then
+        local pack = cleavePack()
+        if #pack == 2 or #pack == 3 then cleave = pack end
+    end
+    local pick = var.cleavePick
+    var.cleavePick = nil
+    for i = 1, cleave and #cleave or 0 do
+        if pick ~= nil and unit.isUnit(cleave[i], pick) then
+            var.cleavePick, dyn5 = cleave[i], cleave[i]
+            break
+        end
+    end
+    -- Combo points sit on the unit they were built on (Forever): the melee pick's, your target or not
+    comboPoints = power.comboPoints(dyn5 or "target")
+
+    -- The form the Forms toggle picks, and whether a form that blocks caster spells is up
+    activeForm = resolveForm()
+    inForm = buff.catForm.exists() or buff.bearForm.exists() or buff.travelForm.exists() or buff.aquaticForm.exists()
+    -- Out of combat on the move in Travel or Aquatic Form (casterCast waits for you to stop)
+    travelling = not unit.inCombat() and unit.moving() and (buff.travelForm.exists() or buff.aquaticForm.exists())
+    -- Travelling mode (see travelForms): starts when Travel or Aquatic Form shows out of combat without BR's send;
+    -- ends in combat, mounted, in Cat, Bear or Moonkin Form (yours: BR doesn't shift into them meanwhile), or once
+    -- your target is a live hostile within AQUATIC_TARGET yards (you're going to fight it: the toggle's form and Prowl)
+    local travelUp = buff.travelForm.exists() and "travelForm" or buff.aquaticForm.exists() and "aquaticForm" or nil
+    if travelUp and travelUp ~= var.travelUp and not unit.inCombat() then
+        local sent = var.travelSent
+        if not (sent and sent.key == travelUp and util.time() - sent.at < TRAVEL_SENT_WINDOW) then var.travelMode = true end
+    end
+    var.travelUp = travelUp
+    if unit.inCombat() or unit.mounted() or buff.catForm.exists() or buff.bearForm.exists() or buff.moonkinForm.exists()
+        or hostileTargetWithin(AQUATIC_TARGET)
+    then
+        var.travelMode = nil
+    end
+
+    -- Heals on others (healOther) only while the Heal Others Key is held, when one is set
+    var.healOthersKey = ui.dropOptions.Toggle[ui.value("Heal Others Key")] == "None" or ui.toggleKey("Heal Others Key")
+
+    -- Clearcasting Use: 1 Any, 2 DPS Only, 3 Healing Only, 4 None
+    local omenSetting = ui.value("Clearcasting Use")
+    local needsHealing = healthLow()
+    freeDPS = (omenSetting == 1 or omenSetting == 2) and buff.clearcasting.exists()
+        and (not needsHealing or omenSetting == 2)
+    freeHeal = (omenSetting == 1 or omenSetting == 3) and buff.clearcasting.exists()
+
+    -- A target out of reach hands Bear or Cat over to Caster Form on any Forms setting; a fleeing one only on Auto
+    -- (Cat or Bear picked on the toggle stays in form and chases)
+    local meleeForm = activeForm == "bear" or activeForm == "cat"
+    local fleeForm = ui.mode.forms == 1 and meleeForm
+    if not fleeForm then unit.fleeingAwayRestart() end
+    -- Out of reach (unit.outOfReach): Bear or Cat hands over to Caster Form while nothing is in melee with you and
+    -- mana may go on Wrath or Moonfire; back to the toggle's form once the target comes near
+    local reachDist, reachRise
+    if meleeForm and #enemies.yards5 == 0 then reachDist, reachRise = unit.outOfReach("target") end
+    local reachSwap = false
+    if reachDist and (spendOnDamage("wrath", "target") or spendOnDamage("moonfire", "target")) then
+        activeForm = casterForm()
+        reachSwap = true
+        if not var.reachSaid then
+            ui.debug(("Out of reach: %s %.0f yd, %.0f yd up or down, no closer while you moved, fighting from range"):format(
+                unit.name("target") or "target", reachDist, reachRise or 0))
+            var.reachSaid = true
+        end
+    elseif var.reachSaid then
+        ui.debug("Back in reach")
+        var.reachSaid = nil
+    end
+    -- A fleeing target (unit.fleeingAway): out of Cat or Bear while no other enemy is in melee with you; Cat tries Feral
+    -- Charge (Cat) first once it's 8+ yd ahead
+    var.fleeChase = false
+    local fleeWaiting = false
+    if fleeForm and not reachDist then
+        local othersInMelee = false
+        for i = 1, #enemies.yards5 do
+            if not unit.isUnit(enemies.yards5[i], "target") then othersInMelee = true break end
+        end
+        local chase, waiting = unit.fleeingAway("target")
+        -- Feral Charge (Cat) can reach it: the charge goes first, staying in Cat, and the wait starts over
+        if chase and activeForm == "cat" and catChargeReady("target") then
+            chase, waiting = false, false
+            unit.fleeingAwayRestart()
+        end
+        local canSpend = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
+        var.fleeChase = not othersInMelee and chase and canSpend and true or false
+        -- Already out of form (a heal, say) while the wait runs: stay out rather than shift in and straight back
+        fleeWaiting = not othersInMelee and waiting and canSpend and not buff.bearForm.exists() and not buff.catForm.exists()
+    end
+    if fleeWaiting then activeForm = casterForm() end
+    -- Caster Form is fighting your target from range for a Bear or Cat player: the Caster list sticks to it
+    var.rangeTarget = reachSwap or fleeWaiting or var.fleeChase or false
+    if var.fleeChase then
+        activeForm = casterForm()
+        if var.fleeSaid ~= unit.guid("target") then
+            ui.debug(("Fleeing: %s %.0f yd, got away from melee, finishing it from range"):format(
+                unit.name("target") or "target", unit.distance("target")))
+            var.fleeSaid = unit.guid("target")
+        end
+    end
+
+    -- Low on Energy/Rage, so leaving Cat or Bear Form to heal doesn't waste much
+    noShapeshiftPower = ((not buff.catForm.exists() or energy < ui.value("Break Form for Heals Below Energy"))
+        and (not buff.bearForm.exists() or rage < ui.value("Break Form for Heals Below Rage")))
+        or not unit.inCombat()
+    -- In combat out of the toggle's Cat or Bear Form without the mana to shift back: mana is kept for the form
+    -- (no Faerie Fire, no Rejuvenation; heals from the Regrowth threshold down still go out)
+    local formCost = shiftBackCost()
+    savingForForm = unit.inCombat() and not inForm and not buff.moonkinForm.exists() and formCost > 0
+        and not power.mana.affordable(formCost)
+end
 
 --------------------
 --- Action Lists ---
@@ -411,57 +766,6 @@ actionList.Buffs = function()
     end
 end -- End Action List - Buffs
 
--- Swimming where Aquatic Form fits: the option on, no mob within its aggro radius + lead, and no live hostile target
--- within AQUATIC_TARGET + lead yards. lead: AQUATIC_LEAD to shift in, 0 to stay in (the gap stops flip-flopping).
-local AQUATIC_TARGET, AQUATIC_LEAD = 30, 5
--- Your target is a live hostile within yards: you're going to fight it (a corpse you looted doesn't count)
-local function hostileTargetWithin(yards)
-    return unit.valid("target") and not unit.deadOrGhost("target") and not unit.friend("target")
-        and (unit.distance("target") or 99) < yards
-end
-local function aquaticSwim(lead)
-    if not (ui.checked("Aquatic Form") and unit.swimming()) or unit.anyInAggroRange(lead) then return false end
-    return not hostileTargetWithin(AQUATIC_TARGET + lead)
-end
-
--- A Travel or Aquatic Form BR sent shows within this many seconds; one that shows without a send is yours
-local TRAVEL_SENT_WINDOW = 2
--- Travel or Aquatic Form, sent by BR (recorded, so it isn't taken for yours)
-local function castTravelForm(key, label)
-    -- Travel Form only works outdoors (2026-11-16: resent every second through a building, "Can only use outside")
-    if key == "travelForm" and not unit.outdoors() then return false end
-    if cast[key]() then
-        var.travelSent = { key = key, at = util.time() }
-        ui.debug("Casting " .. label)
-        return true
-    end
-    return false
-end
-
--- Travelling mode (var.travelMode): you shifted into Travel or Aquatic Form yourself, or BR left one for a cast out of
--- combat. BR keeps you in the one for the ground under you: Travel on land, Aquatic in water (at the surface too: you
--- drift in and out), and never shifts into the Forms toggle's form meanwhile. Ends in combat (see runRotation).
-local function travelForms()
-    if unit.swimming() then
-        if not (spell.aquaticForm.known() and unit.moving()) or buff.aquaticForm.exists() or not cast.able.aquaticForm() then return false end
-        if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.aquaticForm) end
-        return castTravelForm("aquaticForm", "Aquatic Form [travelling]")
-    end
-    if not unit.moving() or unit.falling() or buff.travelForm.exists() or not cast.able.travelForm() then return false end
-    if inForm or buff.moonkinForm.exists() then return unit.cancelFormFor(spell.travelForm) end
-    return castTravelForm("travelForm", "Travel Form [travelling]")
-end
-
--- The mana to shift back into the toggle's Cat or Bear Form after Aquatic or Travel Form
-local function shiftBackCost()
-    if activeForm == "cat" then return cast.cost.catForm() end
-    if activeForm == "bear" then return cast.cost.bearForm() end
-    return 0
-end
-
--- The toggle's forms that have a shapeshift spell
-local SHAPE_FORMS = { bear = { key = "bearForm", name = "Bear Form" }, cat = { key = "catForm", name = "Cat Form" },
-    moonkin = { key = "moonkinForm", name = "Moonkin Form" } }
 
 -- Action List - Forms: Aquatic and Travel Form out of combat, then the form the Forms toggle picks.
 -- Runs after Buffs, Defensive and Utility, so a buff or heal that needs Caster Form goes first; the
@@ -907,43 +1211,6 @@ actionList.BearForm = function()
     end
 end -- End Action List - Bear Form
 
--- Stealth openers, in the Cat Opener option's order: the chosen one, else the next one learned, down to Claw.
--- Ravage and Shred need you behind the target.
-local STEALTH_OPENERS = { "pounce", "ravage", "shred", "rake", "claw" }
-local STEALTH_OPENER_NAMES = { pounce = "Pounce", ravage = "Ravage", shred = "Shred", rake = "Rake", claw = "Claw" }
-local OPENS_BEHIND = { ravage = true, shred = true }
--- In front of the target, time to step behind it for Ravage or Shred: while you keep moving in Prowl (out of Prowl
--- up to STEALTH_WAIT seconds), then the next opener that works from the front. Not while it attacks you, and over
--- once you've stood still for STEALTH_STILL seconds.
-local STEALTH_WAIT, STEALTH_STILL = 4, 1.5
-local function stealthWait(spellName)
-    if unit.isUnit("targettarget", "player") then return false end
-    -- The game refused it from where BR counts as behind: no spot BR could wait for, open from the front now
-    if unit.behindRefused("target") then return false end
-    local guid, now = unit.guid("target"), util.time()
-    local w = var.stealthWait
-    if w == nil or w.guid ~= guid then
-        w = { guid = guid, since = now }
-        var.stealthWait = w
-        if unit.standingTime() <= STEALTH_STILL then
-            ui.debug((buff.prowl.exists() and "Stealth Opener: while you move, time to get behind %s for %s"
-                or ("Opener: up to " .. STEALTH_WAIT .. " s to get behind %s for %s")):format(unit.name("target") or "target", spellName))
-        end
-    end
-    -- In Prowl no time limit while you move: getting behind can mean walking around the pack
-    if not w.over then
-        w.over = (not buff.prowl.exists() and now - w.since > STEALTH_WAIT) or unit.standingTime() > STEALTH_STILL
-    end
-    return not w.over
-end
-
--- The opener's pick can't go out yet: short of its Energy, hold everything else for it (var.openerHold); refused for
--- another reason, the rotation goes on. Returns false.
-local function openerWaits(key)
-    if energy < cast.cost[key]() then var.openerHold = true end
-    return false
-end
-
 -- Action List - Cat Opener (Stealth + Non-Stealth)
 actionList.CatOpener = function()
     var.openerHold = false
@@ -1028,107 +1295,6 @@ actionList.CatOpener = function()
     return openerWaits("claw")
 end -- End Action List - Cat Opener
 
--- The enemies in melee fighting you or your group (no fodder) that you face: a Cat cleave at 2 or 3 of them. One
--- behind you can't be hit, and BR doesn't turn you: a switch to it left the Cat idle on it (2026-11-16 18:26, 15 s).
-local function cleavePack()
-    local pack = {}
-    for i = 1, #enemies.yards5 do
-        local thisUnit = enemies.yards5[i]
-        if not unit.fodder(thisUnit) and not unit.deadOrGhost(thisUnit) and unit.inCombat(thisUnit) and unit.threat(thisUnit)
-            and unit.facing(thisUnit)
-        then
-            pack[#pack + 1] = thisUnit
-        end
-    end
-    return pack
-end
-
--- Cat numbers from wowsims/forever's Cat rotation, one row per talent build: Blood Frenzy's rank (0, 1 or 2) and
--- whether Claw is the paid builder (no Shredding Attacks) or Shred. The sim's level 60 idol tunings are left out.
---   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
---                     60 and with Clearcasting 45, on every build.
---   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
---   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
---   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
-local CAT_TUNING = {
-    zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
-    zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
-    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
-    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
-    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
-}
--- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
---   ripCP             Rip on these combo points (no 5th)
---   rakeLife          Rake on an enemy living longer than this
---   biteCP            the fight-end Bite on these combo points
---   bite              a mid-fight Bite { Energy, with Clearcasting, Rip seconds left }; nil: none
---   builderEnergy     the paid builder at 5 combo points from this Energy
---   switchCP          at most these combo points for a switch to Rake or Rip another (they go with the switch)
---   spread            spread Rake in short pulls
---   switchOnRip       switch only while this one has Rip, onto one living 12+ sec
-local CLEAVE_TUNING = {
-    [2] = {
-        zeroClaw  = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
-        zeroShred = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
-        oneBF     = { ripCP = 2, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0 },
-        twoClaw   = { ripCP = 3, rakeLife = 4, biteCP = 5, builderEnergy = 60, switchCP = 2 },
-        twoShred  = { ripCP = 4, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
-    },
-    [3] = {
-        zeroClaw  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 30, 2 } },
-        zeroShred = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
-        oneBF     = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, bite = { 50, 30, 2 } },
-        twoClaw   = { ripCP = 3, rakeLife = 6, biteCP = 5, builderEnergy = 60, switchCP = 0, spread = true },
-        twoShred  = { ripCP = 3, rakeLife = 4, biteCP = 3, builderEnergy = 45, switchCP = 0, spread = true, bite = { 50, 25, 3 }, switchOnRip = true },
-    },
-}
-
--- The row for your talents
-local function catBuild(bloodFrenzy, clawBuilds)
-    if bloodFrenzy == 1 then return "oneBF" end
-    if bloodFrenzy == 0 then return clawBuilds and "zeroClaw" or "zeroShred" end
-    return clawBuilds and "twoClaw" or "twoShred"
-end
-
--- The paid builder goes now rather than pooling Energy (tune: the CAT_TUNING row; cl: the cleave row, if any)
-local function paidBuilderFits(cp, tune, cl)
-    if tune.builderCP == true then return true end
-    if cl then return cp < 5 or energy >= cl.builderEnergy end
-    return energy >= 60 or cp < tune.builderCP
-end
-
--- Another enemy of the cleave pack (cleave) to move to, or nil (the sim's switch rules). Spreading Rake: in a pull of
--- up to 20 sec (time in combat and the longest time to die in the pack), on the talents it spreads on, with 2 enemies
--- only while your Rake can run out before this one dies: one without your Rake, when this one has it, that lives past
--- cl.rakeLife. Otherwise, at cl.switchCP combo points or fewer (the ones here go with the switch): that, or one
--- without your Rip when this one has it, that lives 8+ sec; on the Shred tuning only while this one has Rip, onto one
--- living 12+ sec.
-local function cleaveSwitch(thisUnit, cl, ttd)
-    local rakeUp, ripUp = debuff.rake.exists(thisUnit), debuff.rip.exists(thisUnit)
-    if not (rakeUp or ripUp) then return nil end
-    -- A Rake this one still needs goes on it first (else two mobs can send the pick back and forth every tick)
-    if not rakeUp and ttd > cl.rakeLife and not noBleeds(thisUnit) then return nil end
-    local longest = 0
-    for i = 1, #cleave do longest = math.max(longest, unit.ttd(cleave[i])) end
-    local spread = cl.spread and unit.combatTime() + longest <= 20
-        and (#cleave == 3 or ttd >= debuff.rake.remain(thisUnit))
-    if not spread and comboPoints > cl.switchCP then return nil end
-    for i = 1, #cleave do
-        local other = cleave[i]
-        if not unit.isUnit(other, thisUnit) and not noBleeds(other) then
-            local life = unit.ttd(other)
-            local needsRake = rakeUp and not debuff.rake.exists(other) and life > cl.rakeLife
-            if spread then
-                if needsRake then return other end
-            else
-                local needsRip = ripUp and not debuff.rip.exists(other) and life >= 8
-                if (needsRake or needsRip) and (not cl.switchOnRip or (ripUp and life >= 12)) then return other end
-            end
-        end
-    end
-    return nil
-end
-
 -- Action List - Cat Form
 actionList.CatForm = function()
     local thisUnit = dyn5
@@ -1156,8 +1322,7 @@ actionList.CatForm = function()
     local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
     local tune = CAT_TUNING[build]
     -- Shifting Power (talent): 40 Energy for mana, at or below the sim's Energy ceiling (53), keeping a heal's and
-    -- the shift back's mana, and the option's share of max mana (2026-11-22: its cost carried into the next pulls,
-    -- which started near empty; one ended in a death)
+    -- the shift back's mana, and the option's share of max mana (so the next pull doesn't start empty)
     if ui.checked("Shifting Power") and cast.able.shiftingPower() and energy <= 53 and not buff.clearcasting.exists()
         and power.mana.affordable(cast.cost.shiftingPower(),
             math.max(healCost() + cast.cost.catForm(), power.mana.max() * ui.value("Shifting Power") / 100))
@@ -1380,24 +1545,6 @@ actionList.CasterForm = function()
     end
 end -- End Action List - Caster Form
 
--- Yards outside the nearest aggro radius at which Prowl goes up, and how near a neutral or tagged target first (see PreCombat)
-local PROWL_LEAD, PROWL_NEUTRAL = 1, 8
--- A neutral or tagged mob doesn't notice you coming: Prowl only for your target, at PROWL_NEUTRAL yards, closing in
-local function prowlForQuietTarget()
-    if not unit.exists("target") or not unit.canAttack("target") or unit.deadOrGhost("target") then return false end
-    if not (unit.reaction("target") == 4 or unit.tapDenied("target")) then return false end
-    return (unit.distance("target") or 99) < PROWL_NEUTRAL and unit.closing("target")
-end
-
--- Always Prowl before attacking if possible: your target in melee range out of combat (not a player) gets Prowl first,
--- closing in or not. One the game didn't put up within PROWL_RETRY seconds isn't sent again for that target.
-local PROWL_RETRY = 1.5
-local function prowlBeforeAttack()
-    if not unit.valid("target") or unit.deadOrGhost("target") or unit.player("target") then return false end
-    if (unit.distance("target") or 99) >= 5 then return false end
-    local sent = var.prowlBeforeAttack
-    return not (sent and sent.guid == unit.guid("target") and util.time() - sent.at > PROWL_RETRY)
-end
 
 actionList.PreCombat = function()
     if unit.inCombat() or unit.flying() or unit.mounted() then return false end
@@ -1496,18 +1643,6 @@ actionList.PreCombat = function()
     end
 end -- End Action List - PreCombat
 
--- The opening hit on your target is still to come (none of your combo points, Rake or Rip on it, no opener sent):
--- however the fight started, the first hit is the Cat Opener's, ahead of Faerie Fire
-local function openerPending()
-    local guid = unit.guid("target")
-    if guid == nil then return false end
-    -- your target's combo points, not BR's melee pick's (comboPoints): the pick may be another mob
-    if var.openedGUID ~= guid and (power.comboPoints("target") > 0 or debuff.rake.exists("target") or debuff.rip.exists("target")) then
-        var.openedGUID = guid
-    end
-    return var.openedGUID ~= guid
-end
-
 -- Action List - Combat
 actionList.Combat = function()
     -- Your target, or BR's picks (dyn5, dyn30) when your target isn't an enemy you can hit
@@ -1547,8 +1682,7 @@ actionList.Combat = function()
     -- Feral Charge (Bear) to engage
     if bearChargeEngage("") then return true end
     -- Fodder: the auto attack above takes it, no Energy or Rage on it. Only when it's your target: auto attack swings
-    -- at your target, so fodder BR picked beside it gets the form's list (2026-11-22: an Earthgrab Totem pick sat
-    -- 24 s at 21 health while the swing stayed on the fleeing Witch Doctor)
+    -- at your target, so fodder BR picked beside it gets the form's list
     local targetFodder = unit.fodder("target")
     local meleeFodder = inMelee and unit.fodder(dyn5) and unit.isUnit(dyn5, "target")
     -- Cat Opener out of Prowl: the first hit on a new target, ahead of Faerie Fire (see openerPending)
@@ -1615,132 +1749,15 @@ local function runRotation()
     -- Units
     units.get(5)        -- Makes a variable called, units.dyn5
     units.get(30, true) -- Makes a variable called, units.dyn30AOE (Forever caster range)
-    -- Out of combat or in Prowl, attacks go only to your target; BR's picks of other mobs wait for combat out of Prowl
-    targetOnly = not unit.inCombat() or buff.prowl.exists()
-    dyn5, dyn30 = units.dyn5, units.dyn30AOE
-    if targetOnly then
-        local valid = unit.valid("target") and not unit.deadOrGhost("target")
-        local targetDistance = valid and unit.distance("target") or 99
-        dyn5 = valid and targetDistance < 5 and "target" or nil
-        dyn30 = valid and targetDistance < 30 and "target" or nil
-    end
     -- Enemies
     enemies.get(5)      -- Makes a variable called, enemies.yards5
     enemies.get(5, "player", false, true)  -- makes enemies.yards5f
     enemies.get(8)      -- Makes a variable called, enemies.yards8
     enemies.get(10)     -- Makes a variable called, enemies.yards10
     enemies.get(30)     -- Makes a variable called, enemies.yards30
-    -- Cat cleave (the sim's): 2 or 3 enemies fighting you in melee, while BR may pick other enemies (Targeting Mode).
-    -- The Cat list's switch (var.cleavePick) stays the melee pick while it's one of them.
-    cleave = nil
-    if not targetOnly and buff.catForm.exists() and units.picking() then
-        local pack = cleavePack()
-        if #pack == 2 or #pack == 3 then cleave = pack end
-    end
-    local pick = var.cleavePick
-    var.cleavePick = nil
-    for i = 1, cleave and #cleave or 0 do
-        if pick ~= nil and unit.isUnit(cleave[i], pick) then
-            var.cleavePick, dyn5 = cleave[i], cleave[i]
-            break
-        end
-    end
-    -- Combo points sit on the unit they were built on (Forever): the melee pick's, your target or not
-    comboPoints = power.comboPoints(dyn5 or "target")
+    -- What is true this tick (picks, forms, swaps)
+    updateState()
 
-    -- The form the Forms toggle picks, and whether a form that blocks caster spells is up
-    activeForm = resolveForm()
-    inForm = buff.catForm.exists() or buff.bearForm.exists() or buff.travelForm.exists() or buff.aquaticForm.exists()
-    -- Out of combat on the move in Travel or Aquatic Form (casterCast waits for you to stop)
-    travelling = not unit.inCombat() and unit.moving() and (buff.travelForm.exists() or buff.aquaticForm.exists())
-    -- Travelling mode (see travelForms): starts when Travel or Aquatic Form shows out of combat without BR's send;
-    -- ends in combat, mounted, in Cat, Bear or Moonkin Form (yours: BR doesn't shift into them meanwhile), or once
-    -- your target is a live hostile within AQUATIC_TARGET yards (you're going to fight it: the toggle's form and Prowl)
-    local travelUp = buff.travelForm.exists() and "travelForm" or buff.aquaticForm.exists() and "aquaticForm" or nil
-    if travelUp and travelUp ~= var.travelUp and not unit.inCombat() then
-        local sent = var.travelSent
-        if not (sent and sent.key == travelUp and util.time() - sent.at < TRAVEL_SENT_WINDOW) then var.travelMode = true end
-    end
-    var.travelUp = travelUp
-    if unit.inCombat() or unit.mounted() or buff.catForm.exists() or buff.bearForm.exists() or buff.moonkinForm.exists()
-        or hostileTargetWithin(AQUATIC_TARGET)
-    then
-        var.travelMode = nil
-    end
-
-    -- Heals on others (healOther) only while the Heal Others Key is held, when one is set
-    var.healOthersKey = ui.dropOptions.Toggle[ui.value("Heal Others Key")] == "None" or ui.toggleKey("Heal Others Key")
-
-    -- Clearcasting Use: 1 Any, 2 DPS Only, 3 Healing Only, 4 None
-    local omenSetting = ui.value("Clearcasting Use")
-    local needsHealing = healthLow()
-    freeDPS = (omenSetting == 1 or omenSetting == 2) and buff.clearcasting.exists()
-        and (not needsHealing or omenSetting == 2)
-    freeHeal = (omenSetting == 1 or omenSetting == 3) and buff.clearcasting.exists()
-
-    -- A target out of reach hands Bear or Cat over to Caster Form on any Forms setting; a fleeing one only on Auto
-    -- (Cat or Bear picked on the toggle stays in form and chases)
-    local meleeForm = activeForm == "bear" or activeForm == "cat"
-    local fleeForm = ui.mode.forms == 1 and meleeForm
-    if not fleeForm then unit.fleeingAwayRestart() end
-    -- Out of reach (unit.outOfReach): Bear or Cat hands over to Caster Form while nothing is in melee with you and
-    -- mana may go on Wrath or Moonfire; back to the toggle's form once the target comes near
-    local reachDist, reachRise
-    if meleeForm and #enemies.yards5 == 0 then reachDist, reachRise = unit.outOfReach("target") end
-    local reachSwap = false
-    if reachDist and (spendOnDamage("wrath", "target") or spendOnDamage("moonfire", "target")) then
-        activeForm = casterForm()
-        reachSwap = true
-        if not var.reachSaid then
-            ui.debug(("Out of reach: %s %.0f yd, %.0f yd up or down, no closer while you moved, fighting from range"):format(
-                unit.name("target") or "target", reachDist, reachRise or 0))
-            var.reachSaid = true
-        end
-    elseif var.reachSaid then
-        ui.debug("Back in reach")
-        var.reachSaid = nil
-    end
-    -- A fleeing target (unit.fleeingAway): out of Cat or Bear while no other enemy is in melee with you; Cat tries Feral
-    -- Charge (Cat) first once it's 8+ yd ahead
-    var.fleeChase = false
-    local fleeWaiting = false
-    if fleeForm and not reachDist then
-        local othersInMelee = false
-        for i = 1, #enemies.yards5 do
-            if not unit.isUnit(enemies.yards5[i], "target") then othersInMelee = true break end
-        end
-        local chase, waiting = unit.fleeingAway("target")
-        -- Feral Charge (Cat) can reach it: the charge goes first, staying in Cat, and the wait starts over
-        if chase and activeForm == "cat" and catChargeReady("target") then
-            chase, waiting = false, false
-            unit.fleeingAwayRestart()
-        end
-        local canSpend = (chase or waiting) and (spendOnDamage("moonfire", "target") or spendOnDamage("wrath", "target"))
-        var.fleeChase = not othersInMelee and chase and canSpend and true or false
-        -- Already out of form (a heal, say) while the wait runs: stay out rather than shift in and straight back
-        fleeWaiting = not othersInMelee and waiting and canSpend and not buff.bearForm.exists() and not buff.catForm.exists()
-    end
-    if fleeWaiting then activeForm = casterForm() end
-    -- Caster Form is fighting your target from range for a Bear or Cat player: the Caster list sticks to it
-    var.rangeTarget = reachSwap or fleeWaiting or var.fleeChase or false
-    if var.fleeChase then
-        activeForm = casterForm()
-        if var.fleeSaid ~= unit.guid("target") then
-            ui.debug(("Fleeing: %s %.0f yd, got away from melee, finishing it from range"):format(
-                unit.name("target") or "target", unit.distance("target")))
-            var.fleeSaid = unit.guid("target")
-        end
-    end
-
-    -- Low on Energy/Rage, so leaving Cat or Bear Form to heal doesn't waste much
-    noShapeshiftPower = ((not buff.catForm.exists() or energy < ui.value("Break Form for Heals Below Energy"))
-        and (not buff.bearForm.exists() or rage < ui.value("Break Form for Heals Below Rage")))
-        or not unit.inCombat()
-    -- In combat out of the toggle's Cat or Bear Form without the mana to shift back: mana is kept for the form
-    -- (no Faerie Fire, no Rejuvenation; heals from the Regrowth threshold down still go out)
-    local formCost = shiftBackCost()
-    savingForForm = unit.inCombat() and not inForm and not buff.moonkinForm.exists() and formCost > 0
-        and not power.mana.affordable(formCost)
 
     ---------------------
     --- Begin Profile ---
