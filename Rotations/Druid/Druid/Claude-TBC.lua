@@ -1,43 +1,16 @@
+-- Claude's Feral Druid for TBC (Anniversary 2.5.x), levels 1-70 by the spells known: caster form to 9, Bear from 10,
+-- Cat or Bear (Form toggle) from 20. Caster form only for buffs, heals and solo emergency heals; Cat is left in combat
+-- only to powershift. Never moves or faces you; no Feral Charge, Travel/Aquatic/Flight/Moonkin Form or Starfire.
+
 -- Editor types: the keys of TBC Druid's spell lists (written by Types/generate.lua)
 local buff = buff --[[@as BR.TBC.Druid.buff]]
 local cast = cast --[[@as BR.TBC.Druid.cast]]
 local debuff = debuff --[[@as BR.TBC.Druid.debuff]]
 local spell = spell --[[@as BR.TBC.Druid.spell]]
 
--- A Feral Druid profile for TBC (Anniversary, 2.5.x) that plays at every level, 1 to 70. It goes by the
--- spells the character knows (TBC reads no talent tree), so the talent spells (Mangle, Faerie Fire
--- (Feral), Omen of Clarity) join once they're in the spellbook:
---   levels 1-9   caster form: Wrath to pull, Moonfire, melee, Healing Touch / Rejuvenation;
---   levels 10-19 Bear Form (the Cat style's melee form until Cat Form): Maul, Demoralizing Roar, Swipe;
---   levels 20+   Cat Form or Bear / Dire Bear Form, by the Form toggle.
--- Caster form is used as a human Feral uses it: buffs between fights, a heal after one, and shifting out
--- to heal mid-fight from Bear Form when it goes badly solo (Barkskin, Regrowth, Healing Touch, then back
--- into form). Cat Form is never left in combat except to powershift: in TBC the energy and the shift's
--- mana matter too much (the user's rule for TBC Feral).
--- The profile never moves, turns or faces you, and never casts Travel, Aquatic or Flight Form (or acts
--- while you're in one): where you go is yours.
---
--- Where the priorities come from:
---   Cat: wowsims TBC sim/druid/feral/rotation.go (a port of NerdEgghead's TBC_cat_sim): Faerie Fire
---     (Feral) kept up first; Rip at 5 combo points when the fight lasts 10 s more (RipEndThresh); Mangle
---     when its debuff is down; Ferocious Bite at 5 points while Rip is up ("Biteweave" preset) or when the
---     fight is too short for Rip, after a Shred when energy is 57+20 or Clearcasting is up; Shred as the
---     builder; Clearcasting spent on Shred; powershift (shift into Cat Form again for the Furor / Wolfshead
---     energy) when energy is under 10 and the mana is there. Rake with no Mangle yet, the openers (Ravage
---     behind, else Pounce), Prowl, Claw before Shred / Mangle are the levelling guides' (Wowhead TBC Feral
---     levelling guide, Icy Veins TBC Feral guide), as is shifting out to heal.
---   Bear: wowsims TBC sim/druid/tank/rotation.go: Lacerate when 5 stacks have 1.5 s left; Faerie Fire
---     (Feral) kept up; Demoralizing Roar kept up (refreshed at 2 s); Mangle (Bear) on cooldown; Swipe on one
---     target only with 5 Lacerates and 2700+ attack power (SwipeApThreshold); Lacerate as filler; Maul
---     queued at 50 rage (MaulRageThreshold). Before Mangle and Lacerate (levelling) Maul at its own cost and
---     Swipe with rage to spare, as the levelling guides do.
---   Spell facts (forms each spell needs, costs, learn levels): Wowhead TBC tooltips, via the spell lists.
---
--- Not used, on purpose: Feral Charge (it moves you), Travel / Aquatic / Flight / Swift Flight / Moonkin Form
--- (where you go, and a Balance form), Starfire (a 3.5 s cast; a Feral is in a form by level 10), Nature's
--- Grasp (roots a mob that is already in melee with you), Faerie Fire (caster) once in a form (Faerie Fire
--- (Feral) is the free one).
-
+-----------------
+--- Constants ---
+-----------------
 -- Form toggle modes
 local FORM_CAT, FORM_BEAR = 1, 2
 
@@ -225,6 +198,7 @@ actionList.Defensive = function()
     local healedHp = unit.hpAfterHeals()
     local missing = unit.healthMax() - unit.healthAfterHeals()
     if unit.inCombat() then
+        -- * Frenzied Regeneration
         -- Bear: rage into health first
         if inBear and ui.checked("Frenzied Regeneration") and hp <= ui.value("Frenzied Regeneration") then
             if cast.frenziedRegeneration() then say("frenziedRegeneration") return true end
@@ -257,17 +231,21 @@ actionList.Defensive = function()
             local healing = var.healing or (wantForm == nil and ui.checked("Shift Out to Heal") and healedHp <= shiftAt)
             if healing then
                 local attacked = #enemies.yards5 > 0
+                -- * Barkskin
                 if ui.checked("Barkskin") and attacked and not buff.barkskin.exists() then
                     if cast.barkskin("player") then say("barkskin") return true end
                 end
+                -- * Innervate
                 if ui.checked("Innervate") and power.mana.percent() <= ui.value("Innervate") then
                     if cast.innervate("player") then say("innervate") return true end
                 end
-                -- Rejuvenation: the instant one, on the move or before Regrowth is known
+                -- * Rejuvenation
+                -- The instant one, on the move or before Regrowth is known
                 if (unit.moving() or not spell.regrowth.known()) and not buff.rejuvenation.exists() then
                     if cast.rejuvenation("player") then say("rejuvenation") return true end
                 end
                 if not unit.moving() then
+                    -- * Regrowth
                     if spell.regrowth.known() and not buff.regrowth.exists() then
                         if cast.regrowth("player") then say("regrowth") return true end
                     end
@@ -293,12 +271,14 @@ actionList.Defensive = function()
     -- Cures, out of form only (never worth leaving it mid-fight)
     if caster then
         if ui.checked("Cure Poison") and cast.dispel.curePoison("player") then
+            -- * Abolish Poison
             if spell.abolishPoison.known() and not buff.abolishPoison.exists() then
                 if cast.abolishPoison("player") then say("abolishPoison") return true end
             elseif not spell.abolishPoison.known() then
                 if cast.curePoison("player") then say("curePoison") return true end
             end
         end
+        -- * Remove Curse
         if ui.checked("Remove Curse") and cast.dispel.removeCurse("player") then
             if cast.removeCurse("player") then say("removeCurse") return true end
         end
@@ -348,6 +328,7 @@ actionList.Buffs = function()
         if cast[key]("player") then say(key) return true end
     end
     if bare then
+        -- * Gift of the Wild
         if ui.checked("Gift of the Wild") and bareCount >= 3 then
             if cast.giftOfTheWild("player") then say("giftOfTheWild") return true end
         end
@@ -379,10 +360,12 @@ actionList.Interrupt = function()
     for i = 1, #enemies.yards5 do
         local thisUnit = enemies.yards5[i]
         if unit.interruptable(thisUnit, ui.value("Interrupt At")) then
+            -- * Bash
             if inBear and ui.checked("Bash") then
                 if cast.bash(thisUnit) then say("bash", "Interrupt") return true end
             end
-            -- Maim: a finisher, so only on your target (where the combo points are)
+            -- * Maim
+            -- A finisher, so only on your target (where the combo points are)
             if inCat and ui.checked("Maim") and unit.isUnit(thisUnit, "target") and power.comboPoints() > 0 then
                 if cast.maim(thisUnit) then say("maim", "Interrupt") return true end
             end
@@ -394,9 +377,11 @@ end
 actionList.Group = function()
     if not unit.inGroup() then return false end
     if inBear then
+        -- * Challenging Roar
         if ui.checked("Challenging Roar") and enemies.count(enemies.yards10, unit.attackingOthers) >= 3 then
             if cast.challengingRoar() then say("challengingRoar") return true end
         end
+        -- * Growl
         if ui.checked("Growl") then
             local loose = enemies.first(enemies.yards5, unit.attackingOthers)
             if loose and cast.growl(loose) then say("growl", unit.name(loose)) return true end
@@ -412,15 +397,18 @@ actionList.Pull = function()
     if unit.inCombat() or not unit.pullable("target") then return false end
     local distance = unit.distance("target")
     if inCat then
+        -- * Prowl
         -- Prowl first, so the fight opens from stealth
         if ui.checked("Prowl") and not buff.prowl.exists() and distance < 30 then
             if cast.prowl() then say("prowl") return true end
         end
         if buff.prowl.exists() then
+            -- * Tiger's Fury
             -- Energy capped at 100 while you walk in: Tiger's Fury spends what would overflow
             if ui.checked("Tiger's Fury Opener") and power.energy() >= 100 and distance < 10 and not buff.tigersFury.exists() then
                 if cast.tigersFury() then say("tigersFury", "Opener") return true end
             end
+            -- * Ravage
             if unit.isBehind("target") then
                 if cast.ravage("target") then say("ravage", "Opener") return true end
             elseif ui.checked("Pounce") then
@@ -432,6 +420,7 @@ actionList.Pull = function()
         end
     end
     if inCat or inBear then
+        -- * Faerie Fire (Feral)
         if ui.checked("Pull with Faerie Fire (Feral)") and distance >= 8 then
             if cast.faerieFireFeral("target") then say("faerieFireFeral", "Pull") return true end
         end
@@ -444,6 +433,7 @@ actionList.Pull = function()
     end
     -- Caster form, before any form
     if caster and wantForm == nil and ui.checked("Wrath Pull") then
+        -- * Wrath
         if not unit.moving() and distance >= 8 then
             if cast.wrath("target") then say("wrath", "Pull") return true end
         elseif unit.moving() then
@@ -457,27 +447,35 @@ end
 -- before Mangle is known, Claw. Clearcasting goes on the most expensive one you can use
 actionList.CatBuild = function(thisUnit)
     local clear = buff.clearcasting.exists()
+    -- * Shred
     if spell.shred.known() and unit.isBehind(thisUnit) then
         if cast.shred(thisUnit) then say("shred", clear and "Clearcasting" or nil) return true end
         return false -- pool for Shred: Mangle / Claw would cost the Shred
     end
+    -- * Mangle (Cat)
     if spell.mangleCat.known() then
         if cast.mangleCat(thisUnit) then say("mangleCat", clear and "Clearcasting" or nil) return true end
         return false
     end
+    -- * Rake
     if not clear and not debuff.rake.exists(thisUnit) and lasts(thisUnit, 6) then
         if cast.rake(thisUnit) then say("rake") return true end
     end
     if cast.claw(thisUnit) then say("claw", clear and "Clearcasting" or nil) return true end
 end
 
--- Action List - Cat
+-- Action List - Cat: wowsims TBC sim/druid/feral/rotation.go (a port of NerdEgghead's TBC_cat_sim, "Biteweave"): Faerie
+-- Fire (Feral) first, Rip at 5 points with 10 s of fight left, Mangle with its debuff down, Ferocious Bite at 5 while Rip
+-- is up, Shred to build, powershift under 10 energy. Rake before Mangle, the openers, Prowl and Claw are the levelling
+-- guides' (Wowhead TBC Feral levelling guide, Icy Veins TBC Feral guide)
 actionList.Cat = function()
     if enemy == nil then
+        -- * Faerie Fire (Feral)
         -- Nothing in melee: Faerie Fire (Feral) on what you fight from range (free, no damage)
         if ranged and wantsFaerieFire(ranged) then
             if cast.faerieFireFeral(ranged) then say("faerieFireFeral", "Range") return true end
         end
+        -- * Dash
         -- Chasing a fleeing enemy
         if ui.checked("Dash") and ranged and unit.isFleeing(ranged) and unit.moving() and not buff.prowl.exists() then
             if cast.dash() then say("dash", "Chase") return true end
@@ -488,15 +486,18 @@ actionList.Cat = function()
     local cp = power.comboPoints()
     local energy = power.energy()
     local clear = buff.clearcasting.exists()
+    -- * Faerie Fire (Feral)
     -- Faerie Fire (Feral) first (wowsims MaintainFaerieFire)
     if wantsFaerieFire(enemy) then
         if cast.faerieFireFeral(enemy) then say("faerieFireFeral") return true end
     end
+    -- * Ferocious Bite
     -- A Ferocious Bite that kills, at any combo points (levelling: no wasted builder on a dying mob)
     if cp > 0 and spell.ferociousBite.kills(enemy) then
         if cast.ferociousBite(enemy) then say("ferociousBite", "Kills") return true end
     end
     if cp >= 5 then
+        -- * Rip
         -- Rip when the fight lasts long enough for it (wowsims RipEndThresh)
         if not debuff.rip.exists(enemy) and lasts(enemy, ui.value("Rip Fight Length")) then
             if cast.rip(enemy) then say("rip") return true end
@@ -512,6 +513,7 @@ actionList.Cat = function()
             return actionList.Powershift()
         end
     end
+    -- * Mangle (Cat)
     -- Mangle when its debuff is down (wowsims mangleNow)
     if spell.mangleCat.known() and not mangleUp(enemy) then
         if cast.mangleCat(enemy) then say("mangleCat", "Debuff") return true end
@@ -529,6 +531,7 @@ actionList.Powershift = function()
     if enemy == nil or not lasts(enemy, 4) then return false end
     local keep = unit.inGroup() and 0 or cast.cost[combatHeal()]()
     if not power.mana.affordable(cast.cost.catForm(), keep) then return false end
+    -- * Powershift (Cat Form)
     -- cast.able does every check but the form (it is the form spell); the "!" makes the game shift again
     -- rather than leave the form
     if cast.able.catForm() then
@@ -538,9 +541,12 @@ actionList.Powershift = function()
     end
 end
 
--- Action List - Bear
+-- Action List - Bear: wowsims TBC sim/druid/tank/rotation.go: Lacerate when 5 stacks have 1.5 s left, Faerie Fire
+-- (Feral) and Demoralizing Roar kept up, Mangle (Bear) on cooldown, Swipe on one target only with 5 Lacerates and
+-- 2700+ attack power, Lacerate as filler, Maul at 50 rage. Before Mangle and Lacerate: the levelling guides' Maul and Swipe
 actionList.Bear = function()
     if enemy == nil then
+        -- * Faerie Fire (Feral)
         if ranged and wantsFaerieFire(ranged) then
             if cast.faerieFireFeral(ranged) then say("faerieFireFeral", "Range") return true end
         end
@@ -551,18 +557,22 @@ actionList.Bear = function()
     local lacerateStacks = debuff.lacerate.stack(enemy)
     local lacerateLeft = debuff.lacerate.remain(enemy)
     local several = #enemies.yards8 >= 2
-    -- Enrage: rage when there's none, at a health that can take the lower armor, or to feed Frenzied
+    -- * Enrage
+    -- Rage when there's none, at a health that can take the lower armor, or to feed Frenzied
     -- Regeneration
     if ui.checked("Enrage") and rage < 20 and (unit.hp() >= 60 or cast.timeSinceLast.frenziedRegeneration() < 10) then
         if cast.enrage() then say("enrage") return true end
     end
+    -- * Lacerate
     -- Lacerate before 5 stacks drop (wowsims shouldSaveLacerateStacks)
     if lacerateStacks >= 5 and lacerateLeft <= 1.5 then
         if cast.lacerate(enemy) then say("lacerate", "Refresh") return true end
     end
+    -- * Faerie Fire (Feral)
     if wantsFaerieFire(enemy) then
         if cast.faerieFireFeral(enemy) then say("faerieFireFeral") return true end
     end
+    -- * Demoralizing Roar
     -- Demoralizing Roar on the enemies around you (refreshed at 2 s, wowsims), for a fight that lasts
     if ui.checked("Demoralizing Roar") and (several or lasts(enemy, 8) or unit.inGroup())
         and enemies.any(enemies.yards10, function(thisUnit) return debuff.demoralizingRoar.remain(thisUnit, "any") < 2 end)
@@ -574,6 +584,7 @@ actionList.Bear = function()
     if ui.useAOE(8, 3) and cast.swipe(enemy) then say("swipe", "AoE") return true end
     -- Mangle (Bear) on cooldown
     if cast.mangleBear(enemy) then say("mangleBear") return true end
+    -- * Swipe
     -- Swipe on one target with 5 Lacerates that last, and the attack power for it (wowsims)
     if lacerateStacks >= 5 and lacerateLeft > 3 and unit.attackPower() >= ui.value("Swipe Attack Power") then
         if cast.swipe(enemy) then say("swipe", "Attack Power") return true end
@@ -581,11 +592,13 @@ actionList.Bear = function()
     if cast.lacerate(enemy) then say("lacerate") return true end
     -- Levelling (no Mangle or Lacerate yet): Swipe with rage to spare for Maul too
     local early = not spell.mangleBear.known() and not spell.lacerate.known()
+    -- * Swipe
     if early and rage >= cast.cost.swipe() + cast.cost.maul() then
         if cast.swipe(enemy) then say("swipe", "Filler") return true end
     end
     -- Maul on the next swing: at the threshold once there are global cooldown spells to keep rage for
     local maulAt = early and cast.cost.maul() or ui.value("Maul Rage")
+    -- * Maul
     if rage >= maulAt then
         if cast.maul(enemy) then say("maul") return true end
     end
@@ -598,12 +611,15 @@ actionList.Caster = function()
     if target == nil then return false end
     swing(enemy)
     local keep = cast.cost.healingTouch()
+    -- * Entangling Roots
     if unit.isFleeing(target) and not debuff.entanglingRoots.exists(target) and not unit.moving() then
         if cast.entanglingRoots(target) then say("entanglingRoots", "Fleeing") return true end
     end
+    -- * Moonfire
     if not debuff.moonfire.exists(target) and power.mana.affordable(cast.cost.moonfire(), keep) then
         if cast.moonfire(target) then say("moonfire") return true end
     end
+    -- * Wrath
     if not unit.moving() and unit.distance(target) >= 5 and power.mana.affordable(cast.cost.wrath(), keep) then
         if cast.wrath(target) then say("wrath") return true end
     end
