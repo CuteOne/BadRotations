@@ -1199,6 +1199,14 @@ actionList.BearForm = function()
             return true
         end
     end
+    -- * Swipe (bleed-immune)
+    -- Takes Lacerate's global cooldown on a mob bleeds can't hit, from 30 Rage (the sim's)
+    if cast.able.swipe() and unit.bleedImmune(dyn5) and rage >= 30 then
+        if cast.swipe() then
+            ui.debug("Casting Swipe [Bleed Immune]")
+            return true
+        end
+    end
     -- * Maul
     -- On the next swing, keeping Rage for Primal Bite when it's nearly ready, and with 3+ enemies for the Swipe
     -- after it. From 10 Rage with 2+ enemies on two Feral Instinct or Blood Frenzy points, else 15 (the sim's).
