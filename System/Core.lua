@@ -102,7 +102,8 @@ end)
 --           the log files were written in that gap: a hitch with little BR time in it isn't BR's. (Exactly 100 ms gaps
 --           are the game's 10 FPS cap while its window is in the background: not counted.)
 --   SPIKE   BR's own work in one frame took SPIKE_LINE_MS or more, by step (every frame over SPIKE_MS is counted in
---           the minute line)
+--           the minute line), with the addon memory before and after the frame: a drop means the garbage collector
+--           ran inside it (2026-11-25: rare 40-160 ms single-frame ticks, GC suspected, not shown)
 --   FLUSH   writing the log files took FLUSH_MS or more (they're written once a second, System/Logging.lua)
 --   minute  once a minute: FPS, BR's milliseconds per frame (average, worst, share of real time), spikes over
 --           SPIKE_MS by size and by step, hitches, log writes
@@ -158,7 +159,7 @@ local function perfContext()
     return ("combat %s, power %s, objects %s"):format(br.game.UnitAffectingCombat("player") and "yes" or "no",
         core:isPowerOff() and "off" or "on", tostring(objects or "?"))
 end
-local function perfFrame(elapsed, total)
+local function perfFrame(elapsed, total, kbBefore, kbAfter)
     local now = br.game.GetTime()
     if perf.since == nil then perfReset(now); perf.quietUntil = now + QUIET_SECONDS end
     local quiet = now < perf.quietUntil
@@ -193,7 +194,8 @@ local function perfFrame(elapsed, total)
             end
         end
         if total >= SPIKE_LINE_MS then
-            perfLine(("SPIKE BR %.1f ms in one frame: %s | %s"):format(total, perfSteps(perf.timing, total), perfContext()))
+            perfLine(("SPIKE BR %.1f ms in one frame: %s | %s | memory %.0f -> %.0f KB (%+.0f)"):format(total,
+                perfSteps(perf.timing, total), perfContext(), kbBefore, kbAfter, kbAfter - kbBefore))
         end
     end
     perf.frames, perf.brTotal = perf.frames + 1, perf.brTotal + total
@@ -243,7 +245,8 @@ local function pulse(elapsed)
 end
 local function update(_, elapsed)
     if core.loading then return end
-    local clock = br.game.debugprofilestop
+    local clock, memory = br.game.debugprofilestop, br.game.collectgarbage
+    local kbBefore = memory("count")
     local started = clock()
     local timing = perf.timing
     for key in pairs(timing) do timing[key] = nil end
@@ -254,7 +257,8 @@ local function update(_, elapsed)
     local perfAdd = br.unlockers and br.unlockers.perfAdd
     if perfAdd then for key, ms in pairs(timing) do perfAdd(key, ms) end end
     br.debug.cpu:updateDebug(started, "pulse")
-    perfFrame(elapsed, clock() - started)
+    local total = clock() - started
+    perfFrame(elapsed, total, kbBefore, memory("count"))
 end
 
 -- The frame loop, from when the player first enters the world
