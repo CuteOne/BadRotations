@@ -569,7 +569,8 @@ function E.expectedRefusal(message, castGUID)
 		-- An on-next-swing attack is dropped when the target dies or changes, or auto attack stops
 		local unit = castGUID and br.game.GetObjectWithGUID and br.game.GetObjectWithGUID(castGUID)
 		if unit == nil or br.functions.unit:GetUnitIsDeadOrGhost(unit) then return "the target died" end
-		if br.game.UnitGUID("target") ~= castGUID then return "the target changed" end
+		-- A spell cast on yourself (War Stomp) never matches your target, so only another unit's cast can say this
+		if castGUID ~= br.game.UnitGUID("player") and br.game.UnitGUID("target") ~= castGUID then return "the target changed" end
 		return "interrupted by movement or the fight"
 	end
 	return nil
