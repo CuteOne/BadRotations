@@ -36,12 +36,54 @@ function power:getMaxRuneCDPercent()
 	return maxPct
 end
 
+-- Combo points on Classic-era clients sit on one enemy (a builder on another starts over there), and
+-- GetComboPoints reads them on your target only: 0 on a non-target holding 5 (2026-11-26 logs). The holder is
+-- the unit of your last cast when your combo points went up; the two events come in either order.
+local COMBO_PAIR_WINDOW = 0.5
+local comboHolder              -- GUID of the unit holding your combo points
+local lastCastGUID, lastCastAt -- your last spell at another unit (the combat log)
+local comboRiseAt              -- your combo points went up with no cast to pair with yet
+local comboLast = 0
+
+-- The combat log: your spell went out at destGUID (not yourself)
+function power:noteCastAt(destGUID)
+	local now = br.game.GetTime()
+	lastCastGUID, lastCastAt = destGUID, now
+	if comboRiseAt and now - comboRiseAt <= COMBO_PAIR_WINDOW then comboHolder, comboRiseAt = destGUID, nil end
+end
+
+local comboEvents = br.game.CreateFrame("Frame")
+comboEvents:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+comboEvents:SetScript("OnEvent", function(_, _, _, powerToken)
+	if powerToken ~= "COMBO_POINTS" then return end
+	local combo = br.game.UnitPower("player", 4)
+	if not br.functions.misc:canUseValue(combo) then return end
+	if combo > comboLast then
+		local now = br.game.GetTime()
+		if lastCastAt and now - lastCastAt <= COMBO_PAIR_WINDOW then
+			comboHolder, comboRiseAt = lastCastGUID, nil
+		else
+			comboRiseAt = now
+		end
+	end
+	comboLast = combo
+end)
+
 -- if br.functions.power:getPower("target", 4) > 0 then
--- The unit's power of that type (index 4: the player's combo points on the unit, the one combo point read), as the
--- game reports it.
+-- The unit's power of that type (index 4: the player's combo points on the unit; on a non-target, from the
+-- holder above), as the game reports it.
 -- Clearcasting and similar free casts are the cast engine's concern, not a different power value.
 function power:getPower(Unit, index)
-	if index == 4 then return br.game.GetComboPoints("player", Unit) end
+	if index == 4 then
+		local combo = br.game.GetComboPoints("player", Unit)
+		if comboHolder == nil or Unit == "target" or not br.functions.misc:canUseValue(combo) or combo ~= 0 then return combo end
+		local guid = br.game.UnitGUID(Unit)
+		if not br.functions.misc:canUseValue(guid) or guid ~= comboHolder or guid == br.game.UnitGUID("target") then return combo end
+		local onTarget = br.game.GetComboPoints("player", "target") -- the game's word: they're on your target
+		if not br.functions.misc:canUseValue(onTarget) or onTarget ~= 0 then return combo end
+		local all = br.game.UnitPower("player", 4)
+		return br.functions.misc:canUseValue(all) and all or combo
+	end
 	return br.game.UnitPower(Unit, index)
 end
 
