@@ -573,9 +573,9 @@ end
 -- Another enemy of the cleave pack (cleave) to move to, or nil (the sim's switch rules). Spreading Rake: in a pull of
 -- up to 20 sec (time in combat and the longest time to die in the pack), on the talents it spreads on, with 2 enemies
 -- only while your Rake can run out before this one dies: one without your Rake, when this one has it, that lives past
--- cl.rakeLife. Otherwise, at cl.switchCP combo points or fewer (the ones here go with the switch): that, or one
--- without your Rip when this one has it, that lives 8+ sec; on the Shred tuning only while this one has Rip, onto one
--- living 12+ sec.
+-- cl.rakeLife. Otherwise: one without your Rip when this one has it, that lives 8+ sec; on the Shred tuning only
+-- while this one has Rip, onto one living 12+ sec. Either way only at cl.switchCP combo points or fewer: a builder on
+-- another enemy starts over there, so the points here are lost (2026-11-26: a spread Rake threw away 5).
 local function cleaveSwitch(thisUnit, cl, ttd)
     local rakeUp, ripUp = debuff.rake.exists(thisUnit), debuff.rip.exists(thisUnit)
     if not (rakeUp or ripUp) then return nil end
@@ -585,7 +585,7 @@ local function cleaveSwitch(thisUnit, cl, ttd)
     for i = 1, #cleave do longest = math.max(longest, unit.ttd(cleave[i])) end
     local spread = cl.spread and unit.combatTime() + longest <= 20
         and (#cleave == 3 or ttd >= debuff.rake.remain(thisUnit))
-    if not spread and comboPoints > cl.switchCP then return nil end
+    if comboPoints > cl.switchCP then return nil end
     for i = 1, #cleave do
         local other = cleave[i]
         if not unit.isUnit(other, thisUnit) and not noBleeds(other) then
