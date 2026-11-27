@@ -1114,8 +1114,9 @@ end -- End Action List - Interrupts
 -- Action List - Cooldowns
 actionList.Cooldowns = function()
     -- * Innervate
-    -- Mana management, not gated by the Cooldown toggle
-    if ui.checked("Innervate") and cast.able.innervate("player") and mana <= ui.value("Innervate") then
+    -- Mana management, not gated by the Cooldown toggle. Not from Prowl: it leaves Cat Form and Prowl, and the opener
+    -- goes first (2026-11-27: sent 0.2 s into a pull before Ravage, then a Rake opener and a Cat Form recast)
+    if ui.checked("Innervate") and not buff.prowl.exists() and cast.able.innervate("player") and mana <= ui.value("Innervate") then
         if cast.innervate("player") then
             ui.debug("Casting Innervate")
             return true
