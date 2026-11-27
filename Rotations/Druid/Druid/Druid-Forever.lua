@@ -1379,15 +1379,16 @@ actionList.CatForm = function()
     end
 
     -- Finishers, in the sim's order
-    -- * Ferocious Bite (fight end)
-    -- Ferocious Bite spends all your Energy unless Predatory Discipline keeps it, so without the talent only at the end
-    -- of the fight: in the last second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: CLEAVE_TUNING)
-    -- and at most 55 Energy (more goes on a builder first)
+    -- * Ferocious Bite
+    -- The normal Bite (untagged; the talent's mid-fight one is [Predatory Discipline]). Ferocious Bite spends all your
+    -- Energy unless Predatory Discipline keeps it, so without the talent only at the end of the fight: in the last
+    -- second on 2+ combo points, or once a Rip wouldn't pay off, on 5 (cleave: CLEAVE_TUNING) and at most 55 Energy
+    -- (more goes on a builder first)
     if cast.able.ferociousBite(thisUnit) and ((ttd <= 1 and comboPoints >= 2)
         or ((ttd < ripTime or bleedImmune) and comboPoints >= (cl and cl.biteCP or 5) and (keepsBiteEnergy or energy <= 55)))
     then
         if cast.ferociousBite(thisUnit) then
-            ui.debug("Casting Ferocious Bite [Fight End]")
+            ui.debug("Casting Ferocious Bite")
             return true
         end
     end
