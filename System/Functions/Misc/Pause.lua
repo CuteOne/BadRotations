@@ -188,8 +188,10 @@ end
 -- (then "casting" holds), it goes off or it fails. A BR send in that gap interrupts it: 2026-11-07 on Forever, BR's
 -- Bear Form went out 0.1 s after the player pressed Hearthstone, before the cast showed, and interrupted it.
 -- Capped (OWN_SEND_HOLD, or a round trip when longer) in case no answer comes.
+-- After it goes off, a round trip more while its effect shows: 2026-11-27 on Forever, BR's Thorns went out 0.1 s after
+-- the player's mount went off, before IsMounted said so ("You are mounted").
 local OWN_SEND_HOLD = 0.5
-local ownSendAt, ownSendGUID
+local ownSendAt, ownSendGUID, ownLandAt
 
 --- Feeds the player's cast events (the cast engine's, below; the tests call it directly). SENT is (unit, target, castGUID,
 -- spellID); the others are (unit, castGUID, spellID).
@@ -201,11 +203,18 @@ function misc.ownSendEvent(event, unit, arg2, arg3, arg4)
 		if br.engines.cast:isBotSend(spellID) then return end
 		ownSendAt = br.game.GetTime()
 		ownSendGUID = castGUID ~= nil and misc:canUseValue(castGUID) and castGUID or nil
-	elseif ownSendAt ~= nil then
+	else
 		-- The cast showed, went off or failed: the one the player sent, or any when the IDs can't be compared
 		local castGUID = arg2
-		if ownSendGUID == nil or castGUID == nil or not misc:canUseValue(castGUID) or castGUID == ownSendGUID then
-			ownSendAt, ownSendGUID = nil, nil
+		if castGUID ~= nil and not misc:canUseValue(castGUID) then castGUID = nil end
+		local mine = (castGUID ~= nil and castGUID == ownSendGUID)
+			or (ownSendAt ~= nil and (ownSendGUID == nil or castGUID == nil))
+		if not mine then return end
+		ownSendAt = nil
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then ownLandAt = br.game.GetTime() end
+		-- The GUID stays through START/STOP so a cast-time spell's SUCCEEDED is still known as the player's
+		if event ~= "UNIT_SPELLCAST_START" and event ~= "UNIT_SPELLCAST_CHANNEL_START" and event ~= "UNIT_SPELLCAST_STOP" then
+			ownSendGUID = nil
 		end
 	end
 end
@@ -215,7 +224,8 @@ br.engines.cast:onPlayerCast({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "U
 	"UNIT_SPELLCAST_STOP" }, misc.ownSendEvent)
 
 --- Why the player's own cast or channel holds new casts and item uses now, or nil: "item channel",
--- "channelling", "casting" or "your cast starting" (a key press of the player's the game hasn't answered yet).
+-- "channelling", "casting", "your cast starting" (a key press of the player's the game hasn't answered yet) or
+-- "your cast landing" (it just went off; its effect, e.g. a mount, may not show yet).
 -- The rotation still runs; the cast system refuses sends while this holds (Cast/CastFunction.lua), except casts
 -- the profile marks .whileCasting and cast.cancel.
 function misc:ownCastHold()
@@ -298,6 +308,10 @@ function misc:ownCastHold()
 		if now - ownSendAt <= math.max(OWN_SEND_HOLD, misc:getRoundTripHold()) then return "your cast starting" end
 		ownSendAt, ownSendGUID = nil, nil
 	end
+	if ownLandAt ~= nil then
+		if now - ownLandAt <= misc:getRoundTripHold() then return "your cast landing" end
+		ownLandAt = nil
+	end
 	return nil
 end
 
@@ -305,7 +319,7 @@ end
 -- Reasons: "dead", "control disabled", "pause toggle", "pause key", "profile stopped", "logging out", "crafting", "mounted",
 -- "on a taxi", "in a vehicle", "targeting a spell", "eating", "drinking", "sneaking", "pet battle",
 -- "charmed", and unless skipCastingCheck, the player's own cast (ownCastHold: "item channel",
--- "casting", "channelling", "your cast starting"). The rotation itself runs through casts (Rotation:startRotation passes
+-- "casting", "channelling", "your cast starting", "your cast landing"). The rotation itself runs through casts (Rotation:startRotation passes
 -- true); the cast system holds its sends instead.
 -- @param skipCastingCheck true for code that acts while the player casts or channels
 function misc:pauseReason(skipCastingCheck)
