@@ -107,9 +107,13 @@ end)
 function power:getPower(Unit, index)
 	if index == 4 then
 		local combo = br.game.GetComboPoints("player", Unit)
-		if comboHolder == nil or Unit == "target" or not br.functions.misc:canUseValue(combo) or combo ~= 0 then return combo end
+		if Unit == "target" or not br.functions.misc:canUseValue(combo) or combo ~= 0 then return combo end
 		local guid = br.game.UnitGUID(Unit)
-		if not br.functions.misc:canUseValue(guid) or guid ~= comboHolder or guid == br.game.UnitGUID("target") then return combo end
+		if not br.functions.misc:canUseValue(guid) or guid == nil then return combo end
+		-- Your target passed as an object reads 0 there; the game counts it only as "target" (2026-11-27 12:17: a pick
+		-- that was your target read 0 while holding 3, and the cleave switch threw them away)
+		if guid == br.game.UnitGUID("target") then return br.game.GetComboPoints("player", "target") end
+		if guid ~= comboHolder then return combo end
 		local onTarget = br.game.GetComboPoints("player", "target") -- the game's word: they're on your target
 		if not br.functions.misc:canUseValue(onTarget) or onTarget ~= 0 then return combo end
 		local all = br.game.UnitPower("player", 4)
