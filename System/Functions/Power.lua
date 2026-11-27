@@ -44,11 +44,37 @@ local comboHolder              -- GUID of the unit holding your combo points
 local lastCastGUID, lastCastAt -- your last spell at another unit (the combat log)
 local comboRiseAt              -- your combo points went up with no cast to pair with yet
 
--- The combat log: your spell went out at destGUID (not yourself)
-function power:noteCastAt(destGUID)
+-- Diagnostic (2026-11-27: the points read on a cleave pick contradicted the count): each change in your combo points,
+-- the cast it was paired with and the holder, to Melee.log
+local comboLine = br.log and br.log:file("Melee.log")
+local names = {}                  -- GUID -> name, for the lines
+local lastCastName, lastCombo = nil, 0
+local function guidName(guid) return guid and (names[guid] or "?") or "none" end
+local function logCombo(text)
+	if not comboLine then return end
+	local tg = br.game.UnitGUID("target")
+	local onTarget = br.game.GetComboPoints("player", "target")
+	comboLine(("COMBO %s | holder %s | your target %s, the game reads %s on it"):format(text, guidName(comboHolder),
+		br.functions.misc:canUseValue(tg) and tg and (br.game.UnitName("target") or "?") or "none",
+		br.functions.misc:canUseValue(onTarget) and tostring(onTarget) or "<SECRET>"))
+end
+
+-- The combat log: your spell (spellName) went out at destGUID (destName; not yourself)
+function power:noteCastAt(destGUID, destName, spellName)
 	local now = br.game.GetTime()
-	lastCastGUID, lastCastAt = destGUID, now
-	if comboRiseAt and now - comboRiseAt <= COMBO_PAIR_WINDOW then comboHolder, comboRiseAt = destGUID, nil end
+	lastCastGUID, lastCastAt, lastCastName = destGUID, now, spellName
+	if destName then names[destGUID] = destName end
+	if comboRiseAt and now - comboRiseAt <= COMBO_PAIR_WINDOW then
+		local gap = now - comboRiseAt
+		comboHolder, comboRiseAt = destGUID, nil
+		logCombo(("paired late: %s at %s %.2fs after the change"):format(tostring(spellName), guidName(destGUID), gap))
+	end
+end
+
+-- The combat log: your spell at destGUID was avoided (missType: DODGE, PARRY, ...), so it gave no points
+function power:noteMissAt(destGUID, destName, spellName, missType)
+	if destName then names[destGUID] = destName end
+	logCombo(("%s at %s missed (%s), no points from it"):format(tostring(spellName), guidName(destGUID), tostring(missType)))
 end
 
 local comboEvents = br.game.CreateFrame("Frame")
@@ -58,13 +84,19 @@ comboEvents:SetScript("OnEvent", function(_, _, _, powerToken)
 	local combo = br.game.UnitPower("player", 4)
 	if not br.functions.misc:canUseValue(combo) then return end
 	-- any update with points, not only a rise: a builder at another enemy at 1 point leaves the count at 1 (2026-11-26)
+	local was = lastCombo
+	lastCombo = combo
 	if combo > 0 then
 		local now = br.game.GetTime()
 		if lastCastAt and now - lastCastAt <= COMBO_PAIR_WINDOW then
 			comboHolder, comboRiseAt = lastCastGUID, nil
+			logCombo(("%d -> %d, paired with %s at %s %.2fs before"):format(was, combo, tostring(lastCastName), guidName(lastCastGUID), now - lastCastAt))
 		else
 			comboRiseAt = now
+			logCombo(("%d -> %d, no cast in the last %.1fs yet (waiting to pair)"):format(was, combo, COMBO_PAIR_WINDOW))
 		end
+	else
+		logCombo(("%d -> 0"):format(was))
 	end
 end)
 

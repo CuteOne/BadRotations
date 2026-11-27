@@ -94,11 +94,12 @@ function combatLog:common(...)
             if spellType == "EVADE" then br.functions.unit:noteEvade(destination, destName) end
             if param == "SPELL_MISSED" then
                 br.functions.unit:noteBleedLog(destination, spellName, spellType)
+                if destination ~= guid then br.functions.power:noteMissAt(destination, destName, spellName, spellType) end
                 if spellType == "IMMUNE" then br.engines.cast:noteImmune(spell, destination) end
             end
         elseif param == "SPELL_CAST_SUCCESS" then
             br.functions.unit:noteBleedLog(destination, spellName)
-            if destination ~= nil and destination ~= "" and destination ~= guid then br.functions.power:noteCastAt(destination) end
+            if destination ~= nil and destination ~= "" and destination ~= guid then br.functions.power:noteCastAt(destination, destName, spellName) end
         elseif param == "SWING_DAMAGE" or param == "SPELL_DAMAGE" or param == "RANGE_DAMAGE" or param == "SPELL_PERIODIC_DAMAGE" then
             br.functions.unit:noteEvadeEnded(destination, "your attack landed")
         end
