@@ -29,6 +29,8 @@ local HEAL_SHIFT_HOLD = 1.5
 local BASH_SHIFT_HOLD = 2.5
 -- Caster DoTs spread to other enemies, up to MAX_DOTS of each
 local SPREAD_DOTS, MAX_DOTS = { "moonfire", "insectSwarm" }, 4
+-- Your DoTs: Hibernate skips a mob with one (damage breaks the sleep; unit.takingDotDamage sees them only once they tick)
+local OWN_DOTS = { "rake", "rip", "pounceBleed", "lacerate", "moonfire", "insectSwarm" }
 -- Mana Use choices (ui.value)
 local MANA_CONSERVE, MANA_BURN = 1, 3
 -- Aquatic Form: no live hostile target within AQUATIC_TARGET + lead yards; lead is AQUATIC_LEAD to shift in, 0 to
@@ -292,10 +294,14 @@ local function noBleeds(thisUnit)
     return unit.bleedImmune(thisUnit) or unit.fodder(thisUnit)
 end
 
--- A Beast or Dragonkin fighting the player that isn't the target (Hibernate)
+-- A Beast or Dragonkin fighting the player that isn't the target and takes no damage over time (Hibernate)
 local function hibernateTarget(thisUnit)
-    return (unit.beast(thisUnit) or unit.dragonkin(thisUnit)) and not unit.isUnit(thisUnit, "target")
-        and unit.isTanking(thisUnit) and cast.able.hibernate(thisUnit)
+    if not ((unit.beast(thisUnit) or unit.dragonkin(thisUnit)) and not unit.isUnit(thisUnit, "target")
+        and unit.isTanking(thisUnit) and not unit.takingDotDamage(thisUnit)) then return false end
+    for i = 1, #OWN_DOTS do
+        if debuff[OWN_DOTS[i]].exists(thisUnit) then return false end
+    end
+    return cast.able.hibernate(thisUnit)
 end
 
 

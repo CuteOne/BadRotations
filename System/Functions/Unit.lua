@@ -1632,6 +1632,32 @@ function unit:stopAttack()
 	return br.game.StopAttack()
 end
 
+-- Damage over time on a unit from anyone: the combat log reader notes each SPELL_PERIODIC_DAMAGE tick
+-- (unit:noteDotTick). DOT_WINDOW covers the 3 s between most DoT ticks. GUID -> time of the last tick.
+-- shortcut: a DoT that hasn't ticked yet isn't seen; profiles check their own fresh DoTs for that gap.
+local DOT_WINDOW = 3.5
+local dotTicks = {}
+
+--- True while thisUnit takes damage over time (a tick in the last 3.5 s): sleeps, polymorphs and other
+-- crowd control that damage breaks would break at once (2026-11-27: Hibernate on a mob with Rip and Rake)
+function unit:takingDotDamage(thisUnit)
+	if next(dotTicks) == nil or thisUnit == nil then return false end
+	local guid = br.game.UnitGUID(thisUnit)
+	local at = guid and dotTicks[guid]
+	return at ~= nil and br.game.GetTime() - at <= DOT_WINDOW
+end
+
+--- The combat log reader: a damage-over-time tick landed on guid
+function unit:noteDotTick(guid)
+	if guid == nil or guid == "" then return end
+	local now = br.game.GetTime()
+	-- a new unit sweeps out the old ticks, so killed or left-behind units don't pile up
+	if dotTicks[guid] == nil then
+		for g, at in pairs(dotTicks) do if now - at > DOT_WINDOW then dotTicks[g] = nil end end
+	end
+	dotTicks[guid] = now
+end
+
 -- True if the player's class uses mana (decided by class, so no secret power reads are needed).
 -- if br.functions.unit:usesMana() then
 function unit:usesMana()

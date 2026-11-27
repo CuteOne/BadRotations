@@ -1061,6 +1061,17 @@ br.api.build.unit = function(api)
         return br.functions.unit:getSwing(hand)
     end
 
+    --- Whether the unit takes damage over time from anyone (a tick in the combat log in the last 3.5 s).
+    -- Crowd control that damage breaks (sleep, polymorph, sap, trap) would break at once. A DoT that
+    -- hasn't ticked yet isn't seen: check your own fresh DoTs too.
+    -- @function unit.takingDotDamage
+    -- @param thisUnit The unit to check, defaults to "target" if nil
+    -- @return boolean True while DoTs tick on it
+    -- @usage if not unit.takingDotDamage(thisUnit) then cast.hibernate(thisUnit) end
+    unit.takingDotDamage = function(thisUnit)
+        return br.functions.unit:takingDotDamage(thisUnit or "target")
+    end
+
     --- Get the current target of a unit
     -- @function unit.target
     -- @param thisUnit The unit whose target to get

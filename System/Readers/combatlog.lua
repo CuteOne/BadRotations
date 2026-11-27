@@ -107,6 +107,8 @@ function combatLog:common(...)
     elseif destination == guid and (param == "SWING_DAMAGE" or param == "SPELL_DAMAGE" or param == "RANGE_DAMAGE") then
         br.functions.unit:noteEvadeEnded(source, "it hit you")
     end
+    -- Damage over time from anyone (unit:takingDotDamage): crowd control that damage breaks waits for it
+    if param == "SPELL_PERIODIC_DAMAGE" then br.functions.unit:noteDotTick(destination) end
     --[[Combat Validation]]
     if br.runner ~= nil then
         if br.engines.enemiesEngine.damaged == nil then

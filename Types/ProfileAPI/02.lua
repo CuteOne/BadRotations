@@ -694,6 +694,16 @@ function C59.breathBar() end
 ---@return number
 function C59.swing(hand) end
 
+--- Whether the unit takes damage over time from anyone (a tick in the combat log in the last 3.5 s).
+--- Crowd control that damage breaks (sleep, polymorph, sap, trap) would break at once. A DoT that
+--- hasn't ticked yet isn't seen: check your own fresh DoTs too.
+--- ```lua
+--- if not unit.takingDotDamage(thisUnit) then cast.hibernate(thisUnit) end
+--- ```
+---@param thisUnit? string The unit to check, defaults to "target" if nil
+---@return boolean # True while DoTs tick on it
+function C59.takingDotDamage(thisUnit) end
+
 --- Get the current target of a unit
 ---@param thisUnit? string The unit whose target to get
 ---@return string|nil # Unit token of thisUnit's current target, or nil if none
@@ -11939,97 +11949,3 @@ function C65.timer(timerName, interval) end
 
 
 ---@class BR.Retail.DemonHunter.Vengeance.spell : BR.Keys.Retail.DemonHunter.Vengeance.Abilities<BR.spell.K>
-
-
----@class BR.Retail.DemonHunter.Vengeance.talent
----@field rank BR.Retail.DemonHunter.Vengeance.talent.rank The rank of each talent (0 when not taken)
----@field agonizingFlames boolean # true while the talent is taken
----@field aldrachiDesign boolean # true while the talent is taken
----@field ascendingFlame boolean # true while the talent is taken
----@field auraOfPain boolean # true while the talent is taken
----@field blazingPath boolean # true while the talent is taken
----@field bouncingGlaives boolean # true while the talent is taken
----@field bulkExtraction boolean # true while the talent is taken
----@field burningAlive boolean # true while the talent is taken
----@field burningBlood boolean # true while the talent is taken
----@field calcifiedSpikes boolean # true while the talent is taken
----@field chainsOfAnger boolean # true while the talent is taken
----@field championOfTheGlaive boolean # true while the talent is taken
----@field chaosFragments boolean # true while the talent is taken
----@field chaosNova boolean # true while the talent is taken
----@field charredFlesh boolean # true while the talent is taken
----@field charredWarblades boolean # true while the talent is taken
----@field collectiveAnguish boolean # true while the talent is taken
----@field consumeMagic boolean # true while the talent is taken
----@field cycleOfBinding boolean # true while the talent is taken
----@field darkglareBoon boolean # true while the talent is taken
----@field darkness boolean # true while the talent is taken
----@field deflectingSpikes boolean # true while the talent is taken
----@field demonMuzzle boolean # true while the talent is taken
----@field demonic boolean # true while the talent is taken
----@field downInFlames boolean # true while the talent is taken
----@field elysianDecree boolean # true while the talent is taken
----@field erraticFelheart boolean # true while the talent is taken
----@field extendedSpikes boolean # true while the talent is taken
----@field fallout boolean # true while the talent is taken
----@field feastofSouls boolean # true while the talent is taken
----@field feedTheDemon boolean # true while the talent is taken
----@field felDevastation boolean # true while the talent is taken
----@field felFlameFortification boolean # true while the talent is taken
----@field felblade boolean # true while the talent is taken
----@field felfireHaste boolean # true while the talent is taken
----@field fieryBrand boolean # true while the talent is taken
----@field fieryDemise boolean # true while the talent is taken
----@field flamesOfFury boolean # true while the talent is taken
----@field focusedCleave boolean # true while the talent is taken
----@field fracture boolean # true while the talent is taken
----@field frailty boolean # true while the talent is taken
----@field illidariKnowledge boolean # true while the talent is taken
----@field illuminatedSigils boolean # true while the talent is taken
----@field imprison boolean # true while the talent is taken
----@field improvedDisrupt boolean # true while the talent is taken
----@field improvedSigilOfMisery boolean # true while the talent is taken
----@field infernalArmor boolean # true while the talent is taken
----@field internalStruggle boolean # true while the talent is taken
----@field lastResort boolean # true while the talent is taken
----@field liveByTheGlaive boolean # true while the talent is taken
----@field longNight boolean # true while the talent is taken
----@field lostInDarkness boolean # true while the talent is taken
----@field masterOfTheGlaive boolean # true while the talent is taken
----@field meteoricStrikes boolean # true while the talent is taken
----@field painbringer boolean # true while the talent is taken
----@field perfectlyBalancedGlaive boolean # true while the talent is taken
----@field pitchBlack boolean # true while the talent is taken
----@field preciseSigils boolean # true while the talent is taken
----@field pursuit boolean # true while the talent is taken
----@field quickenedSigils boolean # true while the talent is taken
----@field retaliation boolean # true while the talent is taken
----@field revelInPain boolean # true while the talent is taken
----@field roaringFire boolean # true while the talent is taken
----@field ruinousBulwark boolean # true while the talent is taken
----@field rushOfChaos boolean # true while the talent is taken
----@field shatteredRestoration boolean # true while the talent is taken
----@field shearFury boolean # true while the talent is taken
----@field sigilOfChains boolean # true while the talent is taken
----@field sigilOfMisery boolean # true while the talent is taken
----@field sigilOfSilence boolean # true while the talent is taken
----@field soulBarrier boolean # true while the talent is taken
----@field soulCarver boolean # true while the talent is taken
----@field soulCrush boolean # true while the talent is taken
----@field soulFurnace boolean # true while the talent is taken
----@field soulRending boolean # true while the talent is taken
----@field soulSigils boolean # true while the talent is taken
----@field soulmonger boolean # true while the talent is taken
----@field spiritBomb boolean # true while the talent is taken
----@field stokeTheFlames boolean # true while the talent is taken
----@field swallowedAnger boolean # true while the talent is taken
----@field theHunt boolean # true while the talent is taken
----@field unrestrainedFury boolean # true while the talent is taken
----@field vengefulBonds boolean # true while the talent is taken
----@field vengefulRetreat boolean # true while the talent is taken
----@field voidReaver boolean # true while the talent is taken
----@field volatileFlameblood boolean # true while the talent is taken
----@field vulnerability boolean # true while the talent is taken
----@field willOfTheIllidari boolean # true while the talent is taken
-
-
