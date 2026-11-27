@@ -38,11 +38,15 @@ end
 
 -- Combo points on Classic-era clients sit on one enemy (a builder on another starts over there), and
 -- GetComboPoints reads them on your target only: 0 on a non-target holding 5 (2026-11-26 logs). The holder is
--- the unit of your last cast when your combo points changed; the two events come in either order.
+-- the unit of your last cast when your combo points changed; the two events come in either order. A builder that moves
+-- the points to another enemy at the same count fires no change at all (2026-11-27 12:19:22, 1 -> 1): a spell seen
+-- raising your points is learned as a builder, and one of those landing on another enemy moves the holder there.
 local COMBO_PAIR_WINDOW = 0.5
 local comboHolder              -- GUID of the unit holding your combo points
 local lastCastGUID, lastCastAt -- your last spell at another unit (the combat log)
-local comboRiseAt              -- your combo points went up with no cast to pair with yet
+local lastCastID               -- and its spell ID
+local comboRiseAt, comboRiseUp -- your combo points changed with no cast to pair with yet; whether they went up
+local builders = {}            -- spell ID -> true: seen raising your combo points (learned, never listed)
 
 -- Diagnostic (2026-11-27: the points read on a cleave pick contradicted the count): each change in your combo points,
 -- the cast it was paired with and the holder, to Melee.log
@@ -59,16 +63,26 @@ local function logCombo(text)
 		br.functions.misc:canUseValue(onTarget) and tostring(onTarget) or "<SECRET>"))
 end
 
--- The combat log: your spell (spellName) went out at destGUID (destName; not yourself)
-function power:noteCastAt(destGUID, destName, spellName)
+-- The combat log: your spell (spellID, spellName) went out at destGUID (destName; not yourself)
+function power:noteCastAt(destGUID, destName, spellName, spellID)
 	local now = br.game.GetTime()
-	lastCastGUID, lastCastAt, lastCastName = destGUID, now, spellName
+	lastCastGUID, lastCastAt, lastCastName, lastCastID = destGUID, now, spellName, spellID
 	if destName then names[destGUID] = destName end
 	if comboRiseAt and now - comboRiseAt <= COMBO_PAIR_WINDOW then
 		local gap = now - comboRiseAt
+		if comboRiseUp and spellID then builders[spellID] = true end
 		comboHolder, comboRiseAt = destGUID, nil
 		logCombo(("paired late: %s at %s %.2fs after the change"):format(tostring(spellName), guidName(destGUID), gap))
 	end
+end
+
+-- The combat log: your spell (spellID) hit destGUID. A learned builder landing on another enemy moved your points there,
+-- even when the count stayed the same and the game said nothing.
+function power:noteHitAt(destGUID, destName, spellName, spellID)
+	if not (spellID and builders[spellID]) or destGUID == comboHolder then return end
+	if destName then names[destGUID] = destName end
+	comboHolder = destGUID
+	logCombo(("holder moved: builder %s landed at %s"):format(tostring(spellName), guidName(destGUID)))
 end
 
 -- The combat log: your spell at destGUID was avoided (missType: DODGE, PARRY, ...), so it gave no points
@@ -89,10 +103,11 @@ comboEvents:SetScript("OnEvent", function(_, _, _, powerToken)
 	if combo > 0 then
 		local now = br.game.GetTime()
 		if lastCastAt and now - lastCastAt <= COMBO_PAIR_WINDOW then
+			if combo > was and lastCastID then builders[lastCastID] = true end
 			comboHolder, comboRiseAt = lastCastGUID, nil
 			logCombo(("%d -> %d, paired with %s at %s %.2fs before"):format(was, combo, tostring(lastCastName), guidName(lastCastGUID), now - lastCastAt))
 		else
-			comboRiseAt = now
+			comboRiseAt, comboRiseUp = now, combo > was
 			logCombo(("%d -> %d, no cast in the last %.1fs yet (waiting to pair)"):format(was, combo, COMBO_PAIR_WINDOW))
 		end
 	else

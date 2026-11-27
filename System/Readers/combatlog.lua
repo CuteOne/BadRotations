@@ -99,9 +99,10 @@ function combatLog:common(...)
             end
         elseif param == "SPELL_CAST_SUCCESS" then
             br.functions.unit:noteBleedLog(destination, spellName)
-            if destination ~= nil and destination ~= "" and destination ~= guid then br.functions.power:noteCastAt(destination, destName, spellName) end
+            if destination ~= nil and destination ~= "" and destination ~= guid then br.functions.power:noteCastAt(destination, destName, spellName, spell) end
         elseif param == "SWING_DAMAGE" or param == "SPELL_DAMAGE" or param == "RANGE_DAMAGE" or param == "SPELL_PERIODIC_DAMAGE" then
             br.functions.unit:noteEvadeEnded(destination, "your attack landed")
+            if param == "SPELL_DAMAGE" and destination ~= guid then br.functions.power:noteHitAt(destination, destName, spellName, spell) end
         end
     elseif destination == guid and (param == "SWING_DAMAGE" or param == "SPELL_DAMAGE" or param == "RANGE_DAMAGE") then
         br.functions.unit:noteEvadeEnded(source, "it hit you")
