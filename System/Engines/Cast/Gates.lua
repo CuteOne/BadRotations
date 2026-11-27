@@ -357,6 +357,14 @@ local function gateDiesSoon(ctx, thisUnit, castType, allTalents, allSpells) -- l
 	return false, "DIES_SOON", string.format("castTime=%.2fs wait=%.2fs TTD=%.2fs", plain(castSeconds), plain(wait), plain(ttd))
 end
 
+-- IsSpellUsable answers for your target's combo points: a finisher at another enemy that holds them reads
+-- unusable (2026-11-27 logs: Claw at 5/5 on a Voidwalker while Bite and Rip read NOT_USABLE). The game decides there.
+local function holdsComboPointsOffTarget(thisUnit)
+	if thisUnit == nil or br.game.UnitIsUnit(thisUnit, "target") or br.game.UnitIsFriend(thisUnit, "player") then return false end
+	local points = br.functions.power:getPower(thisUnit, 4)
+	return br.functions.misc:canUseValue(points) and points > 0
+end
+
 local function gateUsable(ctx, thisUnit, castType, allTalents, allSpells) -- luacheck: ignore 212
 	-- Pet abilities live in the pet spellbook; C_Spell.IsSpellUsable on the player
 	-- returns false regardless of the actual pet cooldown/focus state — check focus directly.
@@ -381,7 +389,7 @@ local function gateUsable(ctx, thisUnit, castType, allTalents, allSpells) -- lua
 	-- free sent Cat Form 9 times in 2 s on too little mana (2026-11-21 16:55), and TBC Shaman's takes only 40% off.
 	-- IsSpellUsable returns false when the player lacks resources, wrong form, etc.
 	-- nil means "usable but no resource requirement" — treat as pass.
-	if ctx.isUsable ~= false then
+	if ctx.isUsable ~= false or (not ctx.insufficientPower and holdsComboPointsOffTarget(thisUnit)) then
 		-- Power earlier casts have taken but the client hasn't charged yet isn't available
 		local affordable, detail = E.affordableAfterPromised(ctx.spellID)
 		if not affordable then return false, "NOT_USABLE", detail end
