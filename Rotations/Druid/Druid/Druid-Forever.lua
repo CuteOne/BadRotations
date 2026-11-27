@@ -1313,16 +1313,29 @@ end -- End Action List - Cat Opener
 
 -- Action List - Cat Form
 actionList.CatForm = function()
-    local thisUnit = dyn5
-    local ttd = unit.ttd(thisUnit)
-    local behind = unit.isBehind(thisUnit)
-    local finish = spell.ferociousBite.kills(thisUnit)
     -- The talents the sim's numbers depend on. Without Shredding Attacks, Shred costs 60 Energy to Claw's 45, so Claw
     -- is the paid builder even from behind (a Clearcasting Shred is free either way).
     local clawBuilds = talent.rank.shreddingAttacks == 0 or not spell.shred.known()
     local build = catBuild(talent.rank.bloodFrenzy, clawBuilds)
     local tune = CAT_TUNING[build]
     local cl = cleave and CLEAVE_TUNING[#cleave][build] or nil -- the cleave row, in a cleave
+    -- A held switch (var.cleavePick) with none of your points while another enemy has more than cl.switchCP: they went
+    -- up after the switch (a crit, a builder still landing), so a builder here would throw them away; back to them
+    -- (2026-11-27 13:24:45: Rake on the switch at 3, switchCP 2)
+    if cl and not switching and comboPoints == 0 and var.cleavePick ~= nil and unit.isUnit(dyn5, var.cleavePick) then
+        for i = 1, #cleave do
+            if power.comboPoints(cleave[i]) > cl.switchCP then
+                ui.debug("Cleave: back to " .. unit.name(cleave[i]) .. " (your combo points are there)")
+                var.cleavePick, dyn5 = cleave[i], cleave[i]
+                comboPoints = power.comboPoints(dyn5)
+                break
+            end
+        end
+    end -- End cleave switch check
+    local thisUnit = dyn5
+    local ttd = unit.ttd(thisUnit)
+    local behind = unit.isBehind(thisUnit)
+    local finish = spell.ferociousBite.kills(thisUnit)
     local ripUp = debuff.rip.exists(thisUnit)
     -- No bleeds on it: no Rake or Rip, Ferocious Bite is the finisher
     local bleedImmune = noBleeds(thisUnit)
