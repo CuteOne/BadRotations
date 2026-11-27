@@ -636,17 +636,18 @@ local function updateState()
     end
     -- Cat cleave (the sim's): 2 or 3 enemies fighting you in melee, while BR may pick other enemies (Targeting Mode).
     -- The Cat list's switch (var.cleavePick) stays the melee pick while it's one of them.
+    -- The switch is kept through ticks out of Cat Form (a heal, a trinket that cancels the form): dropping it there sent
+    -- the pick back to your target and threw the switched-to enemy's points away (2026-11-27 12:02).
     cleave = nil
-    if not targetOnly and buff.catForm.exists() and units.picking() then
-        local pack = cleavePack()
-        if #pack == 2 or #pack == 3 then cleave = pack end
-    end
+    local pack = not targetOnly and units.picking() and cleavePack() or nil
+    if pack and (#pack == 2 or #pack == 3) and buff.catForm.exists() then cleave = pack end
     local pick = var.cleavePick
     var.cleavePick = nil
-    if cleave and pick ~= nil then
-        for i = 1, #cleave do
-            if unit.isUnit(cleave[i], pick) then
-                var.cleavePick, dyn5 = cleave[i], cleave[i]
+    if pack and pick ~= nil then
+        for i = 1, #pack do
+            if unit.isUnit(pack[i], pick) then
+                var.cleavePick = pack[i]
+                if cleave then dyn5 = pack[i] end
                 break
             end
         end
