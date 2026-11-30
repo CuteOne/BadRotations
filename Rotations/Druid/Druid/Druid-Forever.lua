@@ -51,14 +51,14 @@ local OPENS_BEHIND = { ravage = true, shred = true }
 --   bite4             Energy for a mid-fight Predatory Discipline Bite on 4 combo points (nil: only on 5). On 5 it is
 --                     60 and with Clearcasting 45, on every build.
 --   ripLeft           seconds of Rip left for that Bite (shortRipLeft in a fight of up to 60 sec, time in combat + ttd)
---   builderCP         the paid builder goes below these combo points, or at 60 Energy (true: always, no pooling)
+--   builderCP         the paid builder goes below these combo points, or at 60 Energy
 --   fifthCP           before Rip, build a 5th combo point when it fits (true, or "shiftingPower": once that's known)
 local CAT_TUNING = {
     zeroClaw  = { ripLeft = 4, shortRipLeft = 2, builderCP = 4, fifthCP = true },
     zeroShred = { ripLeft = 4, builderCP = 4, fifthCP = true },
-    oneBF     = { bite4 = 75, ripLeft = 3, builderCP = true },
-    twoClaw   = { bite4 = 60, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
-    twoShred  = { bite4 = 75, ripLeft = 3, builderCP = 3, fifthCP = "shiftingPower" },
+    oneBF     = { bite4 = 85, ripLeft = 4, builderCP = 4, fifthCP = true },
+    twoClaw   = { bite4 = 60, ripLeft = 4, builderCP = 4, fifthCP = "shiftingPower" },
+    twoShred  = { bite4 = 65, ripLeft = 4, builderCP = 4, fifthCP = "shiftingPower" },
 }
 -- The sim's cleave numbers on 2 and 3 enemies, by the same builds:
 --   ripCP             Rip on these combo points (no 5th)
@@ -571,7 +571,6 @@ end
 
 -- The paid builder goes now rather than pooling Energy (tune: the CAT_TUNING row; cl: the cleave row, if any)
 local function paidBuilderFits(cp, tune, cl)
-    if tune.builderCP == true then return true end
     if cl then return cp < 5 or energy >= cl.builderEnergy end
     return energy >= 60 or cp < tune.builderCP
 end
@@ -1159,16 +1158,7 @@ end -- End Action List - Bear Opener
 
 -- Action List - Bear Form
 actionList.BearForm = function()
-    -- * Enrage
-    -- Rage when starved, below Lacerate's cost once it's known (the sim's); costs armor, so not at low health
-    if cast.able.enrage() and not buff.enrage.exists() and unit.hp() > 60
-        and rage < (spell.lacerate.known() and cast.cost.lacerate() or 10)
-    then
-        if cast.enrage() then
-            ui.debug("Casting Enrage")
-            return true
-        end
-    end
+    -- No Enrage in combat: its armor loss costs more than its Rage (the sim's; opener and precombat only)
     local lacerateStacks = debuff.lacerate.stack(dyn5)
     -- * Primal Bite (talent)
     -- High threat on a 6 sec cooldown
@@ -1207,11 +1197,12 @@ actionList.BearForm = function()
             return true
         end
     end
-    -- * Swipe (bleed-immune)
-    -- Takes Lacerate's global cooldown on a mob bleeds can't hit, from 30 Rage (the sim's)
-    if cast.able.swipe() and unit.bleedImmune(dyn5) and rage >= 30 then
+    -- * Swipe (bleed-immune, or no Lacerate)
+    -- Takes Lacerate's global cooldown on a mob bleeds can't hit, from 30 Rage, and is the filler before Lacerate is
+    -- known (the sim's)
+    if cast.able.swipe() and (not spell.lacerate.known() or unit.bleedImmune(dyn5) and rage >= 30) then
         if cast.swipe() then
-            ui.debug("Casting Swipe [Bleed Immune]")
+            ui.debug(spell.lacerate.known() and "Casting Swipe [Bleed Immune]" or "Casting Swipe [No Lacerate]")
             return true
         end
     end
@@ -1299,7 +1290,7 @@ actionList.CatOpener = function()
         return openerWaits("shred")
     end
     -- * Rake (from the front)
-    if spell.rake.known() and not noBleeds("target") and unit.ttd("target") > 6 then
+    if spell.rake.known() and not noBleeds("target") and unit.ttd("target") > 3 then
         if cast.able.rake("target") and cast.rake("target") then
             ui.debug("Casting Rake [Opener]")
             return true
@@ -1442,7 +1433,7 @@ actionList.CatForm = function()
     end
     -- * Rip
     -- Rip once it's gone (a recast throws the ticks left away), at 4 combo points: Forever counts attack power for 4 at
-    -- most. Without Blood Frenzy, or on two points with Shifting Power, a 5th is built first when one more builder and
+    -- most. A 5th is built first (except on two Blood Frenzy points without Shifting Power) when one more builder and
     -- Rip fit in the Energy plus a tick (the sim's). In a cleave at CLEAVE_TUNING's combo points, no 5th.
     if not ripUp and not bleedImmune and ttd > ripTime and comboPoints >= (cl and cl.ripCP or 4) and cast.able.rip(thisUnit) then
         local buildsFifth = not cl and (tune.fifthCP == true or (tune.fifthCP == "shiftingPower" and spell.shiftingPower.known()))
@@ -1472,9 +1463,9 @@ actionList.CatForm = function()
         end
     end
     -- * Rake
-    -- Keep a bleed up on anything that lives long enough (Rend and Tear: 6 sec, in a cleave CLEAVE_TUNING's rakeLife);
+    -- Keep a bleed up on anything that lives long enough (Rend and Tear: 3 sec, in a cleave CLEAVE_TUNING's rakeLife);
     -- recast once it's gone (see Rip)
-    if cast.able.rake(thisUnit) and not debuff.rake.exists(thisUnit) and ttd > (cl and cl.rakeLife or 6) and not bleedImmune then
+    if cast.able.rake(thisUnit) and not debuff.rake.exists(thisUnit) and ttd > (cl and cl.rakeLife or 3) and not bleedImmune then
         if cast.rake(thisUnit) then
             ui.debug("Casting Rake")
             return true
