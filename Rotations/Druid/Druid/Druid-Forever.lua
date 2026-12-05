@@ -761,8 +761,9 @@ end
 --------------------
 -- Action List - Buffs
 actionList.Buffs = function()
-    -- Out of combat, resting too (the option picks who)
-    if unit.inCombat() then return false end
+    -- Out of combat, resting too (the option picks who). A heal you want goes first: buffing at low health
+    -- (after a res, say) spends the mana the heal needs.
+    if unit.inCombat() or healWanted() then return false end
     -- * Mark of the Wild
     if ui.checked("Mark of the Wild") then
         local markUnit = units.castOn("Mark of the Wild", needsMarkOfTheWild, cast.able.markOfTheWild)
