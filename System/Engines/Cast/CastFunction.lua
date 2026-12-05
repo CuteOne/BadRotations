@@ -285,6 +285,10 @@ local function runCastFunction(self, thisUnit, castType, minUnits, effectRng, sp
 		E.recordRefusal(spellID, "MOVING", "the game refused it while you move; waits until you stop")
 		return false
 	end
+	if br.engines.cast:isStunRefused(spellID) then
+		E.recordRefusal(spellID, "STUNNED", "the game just said you're stunned; tries again in a second")
+		return false
+	end
 	if br.engines.cast:isRejected("outdoors", spellID, "player") then
 		E.recordRefusal(spellID, "OUTDOORS", "the game just said it only works outside")
 		return false

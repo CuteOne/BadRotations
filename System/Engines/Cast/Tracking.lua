@@ -59,6 +59,10 @@ local castIntentLocks = {} -- Tracks cast intent to prevent multiple cast.able()
 --            the refusal (at most 30 sec; 2 sec when the power can't be read). Kept apart (powerRefusals below), by
 --            power not time. The game knows the cost when BR's read of it is wrong (2026-11-15 17:26, Forever: Cat
 --            Form sent 132 times in 50 s on 21-64 mana, 129 refused "Not enough mana").
+--   stunned - "Can't do that while stunned": every spell for STUN_HOLD (kept apart, stunRefusedAt below), except one
+--            that breaks a stun (combat:canRegainControl). The game's loss-of-control data, which BR's HARD_CC gate
+--            reads, doesn't show every stun (2026-12-05, Forever: two stuns in a Deadwood pull, 84 of 105 sends refused,
+--            Regrowth, Rejuvenation and Cat Form every 0.2 s), so the refusal stands in for it.
 --   immune - (kept apart, immuneTo below: it doesn't run out, and the "nothing refused lately" shortcut must
 --            keep holding) the combat log said "IMMUNE" to a spell of yours (cast:noteImmune, from Readers/combatlog; not an
 --            error message): this spell on that kind of mob (its NPC ID) until the UI reloads; on a unit without
@@ -72,6 +76,10 @@ local UNIT_WIDE_REJECT = { los = true, facing = true, behind = true }
 -- errors most likely came from the player's own button presses.
 local REJECT_ATTRIBUTION_WINDOW = 1.0
 local rejections = {}
+-- When the game last said the player is stunned; every spell waits STUN_HOLD after it, then is tried again (how long the
+-- stun lasts can't be read: the data that would say is what missed it)
+local STUN_HOLD = 1.0
+local stunRefusedAt = nil
 local behindAtRefusal = {} -- unit GUID -> what decided the refusal
 local targetAtCancel = {} -- rejection key -> the player's target GUID then, or false for a cast on the player
 local levelAtRefusal = {} -- "lowlevel" rejection key -> the unit's level at the refusal
@@ -201,6 +209,14 @@ local function cancelReleased(key)
 	if br.game.UnitAffectingCombat("player") then return true end
 	local was = targetAtCancel[key]
 	return was ~= false and br.game.UnitGUID("target") ~= was
+end
+
+--- True for STUN_HOLD after the game said the player is stunned, unless spellID breaks a stun.
+-- if br.engines.cast:isStunRefused(spellID) then return false end
+function cast:isStunRefused(spellID)
+	if stunRefusedAt == nil or br.game.GetTime() - stunRefusedAt >= STUN_HOLD then return false end
+	local combat = br.functions.combat
+	return not (spellID ~= nil and combat and combat.canRegainControl and combat:canRegainControl(spellID, "STUN"))
 end
 
 -- True while a recent cast of spellID on thisUnit was refused for this reason.
@@ -470,6 +486,7 @@ local function rejectionKindForError(message)
 	if message == errorText("SPELL_FAILED_NOT_BEHIND", "You must be behind your target.") then return "behind" end
 	if message == errorText("SPELL_FAILED_MOVING", "Can't do that while moving") then return "moving" end
 	if message == errorText("SPELL_FAILED_ONLY_OUTDOORS", "Can only use outside") then return "outdoors" end
+	if message == errorText("SPELL_FAILED_STUNNED", "Can't do that while stunned") then return "stunned" end
 	if message == errorText("SPELL_FAILED_LOWLEVEL", "Target is too low level") then return "lowlevel" end
 	if message == errorText("SPELL_FAILED_OUT_OF_RANGE", "Out of range.")
 		or message == errorText("ERR_OUT_OF_RANGE", "Out of range.")
@@ -563,6 +580,7 @@ function E.expectedRefusal(message, castGUID)
 	if kind == "behind" then return "not behind; BR uses attacks that work from the front meanwhile", mismatch end
 	if kind == "range" then return "out of range", mismatch end
 	if kind == "moving" then return "cast while moving; BR waits until you stop" end
+	if kind == "stunned" then return "stunned; BR holds its casts for a second (Logs\\Cast.log STUNNED has your debuffs)" end
 	-- The target died while the spell was on its way (2026-10-31: Earth Shock at a fleeing sprite)
 	if message == errorText("SPELL_FAILED_TARGETS_DEAD", "Your target is dead") then return "the target died" end
 	if message == errorText("SPELL_FAILED_INTERRUPTED", "Interrupted") then
@@ -637,6 +655,18 @@ function cast:handleCastError(message)
 	end
 	local kind = rejectionKindForError(message)
 	if not kind then return end
+	-- Stunned is about the player, whoever's key press it was
+	if kind == "stunned" then
+		local now = br.game.GetTime()
+		local fresh = stunRefusedAt == nil or now - stunRefusedAt > 2 * STUN_HOLD
+		stunRefusedAt = now
+		if fresh and br.debug.cast and br.debug.cast.noteStunned then pcall(br.debug.cast.noteStunned, br.debug.cast) end
+		if lastSend.spellID then
+			if E.castTimers then E.castTimers[lastSend.spellID] = nil end
+			castIntentLocks[lastSend.spellID] = nil
+		end
+		return
+	end
 	-- A cast on yourself can't be out of sight, facing the wrong way or out of range: never mark the player (the
 	-- error is your own key press: 2026-11-11, your Feral Charge's "Out of range" marked BR's Prowl on you)
 	if (UNIT_WIDE_REJECT[kind] or kind == "range") and lastSend.guid == br.game.UnitGUID("player") then return end

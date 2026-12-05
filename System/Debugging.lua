@@ -1211,6 +1211,27 @@ function br.debug.cast:noteNoAnswer(entry, nextText)
         tostring(br.game.InCombatLockdown())))
 end
 
+-- The game said "Can't do that while stunned" (the first of a stun): what's on you, and what the loss-of-control data
+-- BR's HARD_CC gate reads says. 2026-12-05: two stuns it didn't show; which effects does it miss?
+function br.debug.cast:noteStunned()
+    local debuffs = {}
+    for i = 1, 16 do
+        local info = br.game.C_UnitAuras.GetDebuffDataByIndex("player", i)
+        if not info then break end
+        debuffs[#debuffs + 1] = ("%s (%s)"):format(printable(info.name), tostring(plainNumber(info.spellId)))
+    end
+    local loc, LoC = {}, br.game.C_LossOfControl
+    local count = LoC and LoC.GetActiveLossOfControlDataCount and LoC.GetActiveLossOfControlDataCount()
+    for i = 0, (count or -1) do -- 0 as well, as hasHardControl reads
+        local event = LoC.GetActiveLossOfControlData(i)
+        if event then loc[#loc + 1] = ("%s %s"):format(printable(event.locType), printable(event.spellID)) end
+    end
+    castWrite(("STUNNED (the game's refusal): your debuffs %s | loss of control %s%s | HARD_CC sees it %s"):format(
+        #debuffs > 0 and table.concat(debuffs, ", ") or "none", tostring(plainNumber(count)),
+        #loc > 0 and (" (" .. table.concat(loc, ", ") .. ")") or "",
+        tostring(br.functions.combat:hasHardControl() and true or false)))
+end
+
 -- The game refused a BR cast with "Out of range" (2026-10-19: Ravage from Prowl refused in 4 of 6
 -- openers while moving in, sent again 0.5 s later and accepted): where both were at the send and now.
 function br.debug.cast:noteOutOfRange(spellID, guid)
