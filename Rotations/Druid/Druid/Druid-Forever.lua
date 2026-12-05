@@ -1762,9 +1762,11 @@ actionList.Combat = function()
         end
     end
     -- * Call Action List - Bear Form
+    -- Frenzied Regeneration eats up to 10 Rage a second while it runs: the Rage spenders would only fail
+    local rageFree = not buff.frenziedRegeneration.exists()
     if activeForm == "bear" and buff.bearForm.exists() and inMelee and not meleeFodder then
-        if ui.checked("Bear Opener") and actionList.BearOpener() then return true end
-        if actionList.BearForm() then return true end
+        if rageFree and ui.checked("Bear Opener") and actionList.BearOpener() then return true end
+        if rageFree and actionList.BearForm() then return true end
         -- * Faerie Fire filler
         -- When the Bear list had nothing to do, the other enemies Swipe hits (lower
         -- armor means more Swipe damage and threat), above the mana reserve
