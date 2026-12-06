@@ -431,9 +431,18 @@ function misc:isValidUnit(Unit)
 	end
 
 	-- Valid if any threat condition is met:
-	-- Player target, unit targeting us, proving grounds, or has group threat
-	if playerTarget or targeting or misc:isInProvingGround() or br.functions.combat:hasThreat(Unit) then
+	-- Player target, unit targeting us, proving grounds, or has group threat.
+	-- Your target is your intent to attack it, except in a dungeon or raid with a group: there the group pulls,
+	-- so it also needs group threat, unless you're the tank (2026-12-06, the user: the game selected an idle
+	-- Holdout Medic after a kill in Gnomeregan and Faerie Fire pulled it)
+	local instance = playerTarget and misc:getInstanceType()
+	local targetCounts = playerTarget and not ((instance == "party" or instance == "raid")
+		and br.functions.unit:isInGroup() and not br.functions.combat:isPlayerTank())
+	if targetCounts or targeting or misc:isInProvingGround() or br.functions.combat:hasThreat(Unit) then
 		return rememberValid(guid, now, true)
+	end
+	if playerTarget then
+		return rememberValid(guid, now, false, "Your target, but in a group dungeon it needs group threat (not the tank)")
 	end
 	return rememberValid(guid, now, false, "No threat (not your target, not targeting you, no group threat)")
 end
