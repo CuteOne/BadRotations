@@ -21,6 +21,20 @@ end
 -- case a profile error left it set.
 cast.allowWhileCasting = false
 
+-- Names of the crowd control spells in br.lists.longCC (by name: the list holds one rank's ID), built once
+local ccNames
+local function isCrowdControlSpell(spellID)
+	if ccNames == nil then
+		ccNames = {}
+		for id in pairs(br.lists.longCC or {}) do
+			local name = br.functions.spell:getName(id)
+			if name then ccNames[name] = true end
+		end
+	end
+	local name = br.functions.spell:getName(spellID)
+	return name ~= nil and ccNames[name] == true
+end
+
 -- The player's cast state only changes with a send, an item use or a cast stop (cast.actions), so
 -- ownCastHold below is asked again only in a new tick or after one
 local holdTime, holdActions, holdReason
@@ -272,6 +286,19 @@ local function runCastFunction(self, thisUnit, castType, minUnits, effectRng, sp
 	if ctx.spellType == "Harmful" and thisUnit ~= "player" and not br.game.UnitCanAttack("player", thisUnit) then
 		E.recordRefusal(spellID, "CANNOT_ATTACK", "you can't attack this unit")
 		return false
+	end
+
+	-- A damage spell only at a unit BR may attack (misc:isValidUnit: 2026-12-06, the user: anything BR casts
+	-- on needs to be a valid target). Crowd control is exempt: "Don't break CCs" makes a controlled mob
+	-- invalid, and renewing the control on it is the point.
+	if ctx.spellType == "Harmful" and not br.functions.unit:GetUnitIsUnit(thisUnit, "player")
+		and not isCrowdControlSpell(spellID)
+	then
+		local valid, reason = br.functions.misc:isValidUnit(thisUnit)
+		if not valid then
+			E.recordRefusal(spellID, "INVALID_TARGET", reason or "not a unit BR may attack")
+			return false
+		end
 	end
 
 	-- The combat log said this kind of mob is immune to this spell (cast:noteImmune)
