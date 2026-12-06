@@ -1751,9 +1751,10 @@ actionList.Combat = function()
     end
     -- * Faerie Fire
     -- Any form on Forever, anyone's counts. Target only; in Cat/Bear above the mana reserve (heals and
-    -- shifting back need it), and not while saving mana for the form. Never from Prowl or on fodder.
+    -- shifting back need it), and not while saving mana for the form. Never from Prowl or on fodder,
+    -- nor at a target not yet fighting (the game can select an idle mob after a kill; a new pull stays yours).
     if ui.checked("Faerie Fire") and (not inForm or mana >= ui.value("Faerie Fire")) and not savingForForm
-        and not buff.prowl.exists()
+        and not buff.prowl.exists() and unit.inCombat("target")
         and not unit.fodder("target") and unit.ttd("target") > 10 and not debuff.faerieFire.exists("target", "any") and cast.able.faerieFire("target")
     then
         if cast.faerieFire("target") then
