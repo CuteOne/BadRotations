@@ -926,7 +926,7 @@ end
 -- Marks are kept across
 -- sessions in Settings/<Flavour>/BleedImmune.lua (a fact about the mob, not your character); delete the file
 -- to start over.
-local BLEED_CHECK_AFTER, BLEED_SEND_WINDOW, BLEED_IMMUNE_AFTER = 0.6, 1.0, 5
+local BLEED_CHECK_AFTER, BLEED_SEND_WINDOW, BLEED_IMMUNE_AFTER, BLEED_DEATH_WAIT = 0.6, 1.0, 5, 0.5
 local BLEED_FILE = "BleedImmune"
 local bleedNames, bleedNamesFor -- [ability name] = its debuff's name; the spell table it was built from
 local bleedPending = {}         -- { debuffName, spellName, guid, npcID, name, at, energy, combo, comboSent, byEnergy }
@@ -996,14 +996,23 @@ local function settleBleeds(now)
 			i = i + 1
 		else
 			table.remove(bleedPending, i)
-			local logged = bleedLog[entry.guid]
-			bleedLog[entry.guid] = nil
-			if logged and (logged.spellName ~= entry.spellName or now - logged.at > BLEED_CHECK_AFTER + BLEED_SEND_WINDOW) then logged = nil end
+			local logged = entry.logged
+			if not entry.rechecked then
+				logged = bleedLog[entry.guid]
+				bleedLog[entry.guid] = nil
+				if logged and (logged.spellName ~= entry.spellName or now - logged.at > BLEED_CHECK_AFTER + BLEED_SEND_WINDOW) then logged = nil end
+			end
 			local logMiss = logged and logged.miss or nil
 			local obj = unit:getObjectFromGUID(entry.guid)
 			-- a unit gone or dead by now tells nothing (the debuff falls off with death)
-			if obj and unit:GetObjectExists(obj) and not unit:GetUnitIsDeadOrGhost(obj) then
-				local landed = br.functions.aura:findByName(entry.debuffName, obj, "HARMFUL|PLAYER") ~= nil
+			local alive = obj and unit:GetObjectExists(obj) and not unit:GetUnitIsDeadOrGhost(obj)
+			local landed = alive and br.functions.aura:findByName(entry.debuffName, obj, "HARMFUL|PLAYER") ~= nil
+			if alive and not landed and not entry.rechecked then
+				-- no debuff: look again a moment later, so a mob dying right after (debuff gone, death not seen yet) isn't counted
+				entry.rechecked, entry.logged, entry.at = true, logged, now + BLEED_DEATH_WAIT
+				bleedPending[#bleedPending + 1] = entry
+				br.game.C_Timer.After(BLEED_DEATH_WAIT, function() settleBleeds(br.game.GetTime()) end)
+			elseif alive then
 				local npcID, marks = entry.npcID, bleedMarks()
 				local note = br.debug.cast and br.debug.cast.noteBleed
 				local energy, combo = bleedPower()
