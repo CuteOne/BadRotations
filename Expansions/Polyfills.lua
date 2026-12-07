@@ -441,7 +441,7 @@ do
     end
 
     -- Pure namespace moves: the old global under the C_Item name ("no item" when neither exists)
-    for name, none in pairs({ IsEquippedItem = false, IsEquippableItem = false, IsUsableItem = false, GetItemStats = nil }) do
+    for name, none in pairs({ IsEquippedItem = false, IsEquippedItemType = false, IsEquippableItem = false, IsUsableItem = false, GetItemStats = nil }) do
         if not (base.C_Item and base.C_Item[name]) then
             ci[name] = function(...)
                 if base[name] then return base[name](...) end

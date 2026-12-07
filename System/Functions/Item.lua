@@ -360,7 +360,7 @@ end
 
 -- True when an item of that type ("Shields", "Two-Handed Maces", ...) is equipped
 function item:isEquippedType(itemType)
-	return br.game.IsEquippedItemType(itemType)
+	return br.game.C_Item.IsEquippedItemType(itemType)
 end
 
 -- True while a cast of the imbue is being watched (its enchant may not show yet)
