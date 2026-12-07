@@ -56,14 +56,14 @@ end
 ---------------
 local function options()
     local section = ui.section("General")
-    ui.checkbox(section, "Battle Shout", { value = true, tip = "Keep Battle Shout up." })
-    ui.checkbox(section, "Stance Dance", { value = true,
+    ui.checkbox(section, "Battle Shout", { checked = true, tip = "Keep Battle Shout up." })
+    ui.checkbox(section, "Stance Dance", { checked = true,
         tip = "Arms: Berserker Stance for Whirlwind on packs. Fury: Battle Stance for Overpower and Rend. Only when the swap keeps your Rage." })
     ui.spinner(section, "Sunder Armor", { value = 20, min = 5, max = 120, checked = true,
         tip = "Stack Sunder Armor on a single enemy that will live this many seconds or more." })
     ui.spinner(section, "Demoralizing Shout", { value = 2, min = 1, max = 10, checked = true,
         tip = "Demoralizing Shout when this many enemies are within 10 yards and it isn't on them." })
-    ui.checkbox(section, "Hamstring Fleeing", { value = true, tip = "Hamstring an enemy that runs away." })
+    ui.checkbox(section, "Hamstring Fleeing", { checked = true, tip = "Hamstring an enemy that runs away." })
     ui.spinner(section, "Reckless Swings", { value = 60, min = 30, max = 100, checked = true,
         tip = "Reckless Swings (costs 25% of your base health) only while your health is above this percent." })
 
@@ -76,7 +76,7 @@ local function options()
         tip = "Your health percent to fear the enemies around you, with 2 or more fighting you." })
     ui.spinner(section, "Retaliation", { value = 50, checked = true,
         tip = "Your health percent for Retaliation, with 3 or more enemies fighting you in melee." })
-    ui.checkbox(section, "Berserker Rage Fear", { value = true, tip = "Break fear with Berserker Rage." })
+    ui.checkbox(section, "Berserker Rage Fear", { checked = true, tip = "Break fear with Berserker Rage." })
 
     section = ui.section("Interrupts")
     ui.spinner(section, "Interrupt At", { value = 0, max = 95, checkbox = false,
