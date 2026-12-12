@@ -308,11 +308,9 @@ function common:commonReaders()
 			-- 278 = "Your Pet is not Dead" / "Your pet is dead. Use Revive Pet"
 			if errorMsg == 278 then
 				local revive = br.functions.spell:getName(50769) -- Used for string matching error messasge.
-				local match = string.find(messageErr, revive) ~= nil
-				if match then
-					br.readers.combatLog.deadPet = true
-				else
-					br.readers.combatLog.deadPet = false
+				-- 50769 isn't on every flavour (nil on Forever), and the message can be secret: skip then
+				if revive and messageErr and br.functions.misc:canUseValue(messageErr) then
+					br.readers.combatLog.deadPet = string.find(messageErr, revive, 1, true) ~= nil
 				end
 			end
 			if not br.functions.unit:GetUnitIsDeadOrGhost("player") and (br.functions.unit:GetUnitIsDeadOrGhost("pet") or not br.functions.unit:GetUnitExists("pet")) and (errorMsg == 51 or errorMsg == 203) then --or errorMsg == 277 or errorMsg == 275 then
