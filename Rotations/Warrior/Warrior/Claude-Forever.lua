@@ -16,6 +16,7 @@ local EXECUTE_HP = 20 -- Execute phase: the target under this health percent
 local SLAM_WINDOW = 0.4 -- Slam right after a swing, so its cast pushes the next swing back the least (sim: input delay)
 local REND_FIGHT = 9 -- Rend only on an enemy that lives this long (three ticks)
 local WHIRLWIND_RAGE = 25 -- Arms: dance to Berserker Stance for Whirlwind from this much Rage (sim: 25-40)
+local WHIRLWIND_PACK = 4 -- Arms: ... or on this many enemies whatever the Rage (sim)
 local TACTICAL_MASTERY_RAGE = 10 -- Rage a stance swap keeps with Tactical Mastery (level 14; Forever spell data)
 local IMPROVED_TACTICAL_RAGE = 15 -- Rage one rank of Improved Tactical Mastery adds (the talent's rank 1 is all we can see)
 local STANCE_KEYS = { battle = "battleStance", berserker = "berserkerStance", defensive = "defensiveStance" }
@@ -308,36 +309,49 @@ actionList.Arms = function()
         end
     end
     -- * Whirlwind
-    -- Dance to Berserker Stance for it while it's ready, then back
-    if aoe and packSize >= 2 and spell.whirlwind.known() and cd.whirlwind.ready() then
+    -- Dance to Berserker Stance for it while it's ready, then back; on 4+ enemies whatever the Rage (sim)
+    local whirlwindReady = aoe and packSize >= 2 and spell.whirlwind.known() and cd.whirlwind.ready()
+    if whirlwindReady then
         if stance == "berserker" then
             if cast.whirlwind("player") then
                 ui.debug("Casting Whirlwind [AoE]")
                 return true
             end
-        elseif ui.checked("Stance Dance") and rage >= WHIRLWIND_RAGE and swapTo("berserker", "Whirlwind") then
+        elseif ui.checked("Stance Dance") and (rage >= WHIRLWIND_RAGE or packSize >= WHIRLWIND_PACK)
+            and swapTo("berserker", "Whirlwind")
+        then
             return true
         end
     end
     -- * Battle Stance
-    if stance ~= "battle" and swapTo("battle", "Home") then return true end
+    -- Not while Whirlwind waits for its Rage in Berserker Stance
+    if stance ~= "battle" and not (stance == "berserker" and whirlwindReady) and swapTo("battle", "Home") then
+        return true
+    end
     -- * Overpower
     if cast.overpower(enemy) then
         ui.debug("Casting Overpower")
         return true
+    end
+    -- * Slam (Improved Slam)
+    -- With Improved Slam ahead of Mortal Strike (sim)
+    local slamOk = not executePhase and not unit.dualWielding() and not unit.moving()
+    local improvedSlam = spell.improvedSlam.known()
+    if slamOk and improvedSlam then
+        if cast.slam(enemy) then
+            ui.debug("Casting Slam [Improved Slam]")
+            return true
+        end
     end
     -- * Mortal Strike
     if cast.mortalStrike(enemy) then
         ui.debug("Casting Mortal Strike")
         return true
     end
-    -- * Slam
-    -- Right after a swing, or any time once Improved Slam makes its cast shorter than a global cooldown (sim)
-    if not executePhase and not unit.dualWielding() and not unit.moving()
-        and ((unit.sinceSwing() or 99) <= SLAM_WINDOW or cast.time.slam() < unit.gcd(true))
-    then
-        if cast.slam(enemy) then
-            ui.debug("Casting Slam")
+    -- * Execute
+    if executePhase then
+        if cast.execute(enemy) then
+            ui.debug("Casting Execute")
             return true
         end
     end
@@ -348,17 +362,18 @@ actionList.Arms = function()
             return true
         end
     end
+    -- * Slam
+    -- Without Improved Slam only right after a swing, so its cast pushes the next swing back the least
+    if slamOk and not improvedSlam and (unit.sinceSwing() or 99) <= SLAM_WINDOW then
+        if cast.slam(enemy) then
+            ui.debug("Casting Slam")
+            return true
+        end
+    end
     -- * Spearing Strike
     if cast.spearingStrike(enemy) then
         ui.debug("Casting Spearing Strike")
         return true
-    end
-    -- * Execute
-    if executePhase then
-        if cast.execute(enemy) then
-            ui.debug("Casting Execute")
-            return true
-        end
     end
     -- * Cleave
     if aoe and packSize >= 2 and spareRage("cleave") then
@@ -368,7 +383,7 @@ actionList.Arms = function()
         end
     end
     -- * Heroic Strike
-    -- The sim waits for 90 Rage without Improved Slam (Slam eats it); here: what Mortal Strike won't need
+    -- The sim waits for 80 Rage; here: what Mortal Strike won't need
     if not executePhase and spareRage("heroicStrike") then
         if cast.heroicStrike(enemy) then
             ui.debug("Casting Heroic Strike [Spare Rage]")
@@ -377,10 +392,12 @@ actionList.Arms = function()
     end
 end
 
--- Fury: Berserker Stance; Battle Stance only for Overpower and Rend at low Rage (sim fury.apl.json)
+-- Fury: Berserker Stance; Battle Stance only for Overpower, Spearing Strike and Rend at low Rage (sim fury.apl.json)
 actionList.Fury = function()
     local overpowerUp = buff.overpower.exists() and buff.overpower.remain() > unit.gcd(true) and cd.overpower.ready()
     local rendWanted = not executePhase and packSize <= 1 and not debuff.rend.exists(enemy) and bleedTarget(enemy)
+    -- Spearing Strike on every target: free, and it gives Rage even when it misses (sim)
+    local spearingWanted = not executePhase and spell.spearingStrike.known() and cd.spearingStrike.ready()
     -- * Whirlwind (AoE)
     if aoe and packSize >= 2 then
         if cast.whirlwind("player") then
@@ -395,6 +412,13 @@ actionList.Fury = function()
             return true
         end
     end
+    -- * Spearing Strike
+    if spearingWanted then
+        if cast.spearingStrike(enemy) then
+            ui.debug("Casting Spearing Strike")
+            return true
+        end
+    end
     -- * Rend
     if rendWanted then
         if cast.rend(enemy) then
@@ -403,8 +427,9 @@ actionList.Fury = function()
         end
     end
     -- * Battle Stance
-    if ui.checked("Stance Dance") and stance ~= "battle" and (overpowerUp or rendWanted) and not executePhase
-        and swapTo("battle", overpowerUp and "Overpower" or "Rend")
+    if ui.checked("Stance Dance") and stance ~= "battle" and (overpowerUp or spearingWanted or rendWanted)
+        and not executePhase
+        and swapTo("battle", overpowerUp and "Overpower" or spearingWanted and "Spearing Strike" or "Rend")
     then
         return true
     end
