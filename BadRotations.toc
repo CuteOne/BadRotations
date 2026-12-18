@@ -6,6 +6,34 @@
 ## Dependencies: SharedMedia
 ## Enabled: true
 
+## BR
+BadRotations.lua
+
+## WoW API Compatibility
+Expansions\Layers.lua
+Expansions\Flavours.lua
+Expansions\Polyfills.lua
+Expansions\Retail\Functions.lua
+Expansions\Retail\Options.lua
+Expansions\Retail\Pulse.lua
+Expansions\Retail\Professions.lua
+Expansions\MOP\Functions.lua
+Expansions\TBC\Functions.lua
+Expansions\Forever\Functions.lua
+
+System\Version.lua
+System\Secrets.lua
+System\Unlockers.lua
+Unlockers\tcx.lua
+System\Logging.lua
+System\Engines\Cast\Events.lua
+System\RotationLog.lua
+System\FightLog.lua
+System\SpellsLog.lua
+System\SessionLog.lua
+System\Readers\combatlog.lua
+System\Readers\common.lua
+
 ## Libs
 
 ##@no-lib-strip@
@@ -44,41 +72,14 @@ Libs\DiesalLibs.lua
 
 #@end-no-lib-strip@
 
-## BR
-BadRotations.lua
-
-## WoW API Compatibility
-Expansions\Layers.lua
-Expansions\Flavours.lua
-Expansions\Polyfills.lua
-Expansions\Retail\Functions.lua
-Expansions\Retail\Options.lua
-Expansions\Retail\Pulse.lua
-Expansions\Retail\Professions.lua
-Expansions\MOP\Functions.lua
-Expansions\TBC\Functions.lua
-Expansions\Forever\Functions.lua
-
-System\Version.lua
-System\Secrets.lua
-System\Logging.lua
-System\Engines\Cast\Events.lua
-System\RotationLog.lua
-System\FightLog.lua
-System\SpellsLog.lua
-System\SessionLog.lua
 System\UI\UI.lua
 System\UI\MinimapButton.lua
-System\Readers\combatlog.lua
-System\Readers\common.lua
-Unlockers\daemonic.lua
-bindings.xml
+# Unlockers\daemonic.lua
+# bindings.xml
 
 ## System
 
-System\Unlockers.lua
 System\Core.lua
-System\Bootstrap.lua
 System\Debugging.lua
 System\SlashCommands.lua
 
@@ -221,5 +222,7 @@ System\Loader\Rotation.lua
 ## ProfessionHelper -----------------------------------------
 
 System\Misc\ProfessionHelper\ProfessionHelper.lua
+
+System\Bootstrap.lua
 
 
