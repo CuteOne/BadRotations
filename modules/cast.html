@@ -160,7 +160,7 @@
 	<td class="summary">Checks if the spell can free you of a "no control" effect.</td>
 	</tr>
 	<tr>
-	<td class="name" nowrap><a href="#opener.">opener. ()</a></td>
+	<td class="name" nowrap><a href="#opener.">opener. (thisUnit, castType, minUnits, effectRng, predict, predictPad, enemies)</a></td>
 	<td class="summary">Casts a spell as one step of an opener: same arguments and result as cast.spell (true when
  the cast is sent).</td>
 	</tr>
@@ -241,8 +241,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -297,8 +298,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -350,8 +352,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -616,8 +619,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -843,8 +847,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -902,7 +907,7 @@
 </dd>
     <dt>
     <a name = "opener."></a>
-    <strong>opener. ()</strong>
+    <strong>opener. (thisUnit, castType, minUnits, effectRng, predict, predictPad, enemies)</strong>
     </dt>
     <dd>
     Casts a spell as one step of an opener: same arguments and result as cast.spell (true when
@@ -915,6 +920,39 @@
  is passed over. The opener resets out of combat without a target, or on a new target.
 
 
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">thisUnit</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
+         The target unit for the spell (as cast.<spell>).
+        </li>
+        <li><span class="parameter">castType</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
+        </li>
+        <li><span class="parameter">minUnits</span>
+            <span class="types"><span class="type">number</span></span>
+         Minimum number of units needed to be hit by AoE spell.
+        </li>
+        <li><span class="parameter">effectRng</span>
+            <span class="types"><span class="type">number</span></span>
+         The AoE's reach: the radius for aoe/ground/targetAOE, the length for cone/rect.
+        </li>
+        <li><span class="parameter">predict</span>
+            <span class="types"><span class="type">boolean</span> or <span class="type">number</span></span>
+         ground: true to predict enemy movement. cone: its angle in degrees;
+ rect: its full width in yards.
+        </li>
+        <li><span class="parameter">predictPad</span>
+            <span class="types"><span class="type">boolean</span></span>
+         Pads the prediction cast time. 'predict' must be true.
+        </li>
+        <li><span class="parameter">enemies</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.5">table</a></span>
+         A table of enemy units that the spell should be cast on.
+        </li>
+    </ul>
 
     <h3>Returns:</h3>
     <ol>
@@ -1104,8 +1142,9 @@
          The target unit for the spell. Can be standard WoW units, dynamic units, or special parameters like "best", "playerGround", etc.
         </li>
         <li><span class="parameter">castType</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a></span>
-         Defines the type of AoE or special cast conditions.
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.1/manual.html#5.4">string</a> or <span class="type">number</span></span>
+         Defines the type of AoE or special cast conditions (thisUnit "groundLocation":
+ the spot's X, with its Y in minUnits).
         </li>
         <li><span class="parameter">minUnits</span>
             <span class="types"><span class="type">number</span></span>
@@ -1279,7 +1318,7 @@
 </div> <!-- id="main" -->
 <div id="about">
 <i>generated by <a href="http://github.com/lunarmodules/LDoc">LDoc 1.5.0</a></i>
-<i style="float:right;">Last updated 2026-11-16 01:18:17 </i>
+<i style="float:right;">Last updated 2026-12-18 18:00:27 </i>
 </div> <!-- id="about" -->
 </div> <!-- id="container" -->
 </body>
