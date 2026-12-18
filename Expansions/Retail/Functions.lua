@@ -86,3 +86,18 @@ br.client.getTalentInfo = function(spec, spellTalents)
 
     return talents
 end
+
+-- IsPlayerSpell / IsSpellKnown: deprecated in 11.2.0 (Retail's range for them ends there on
+-- warcraft.wiki.gg); BR's known check (System/Functions/Spell.lua) still calls them. Where the client lacks
+-- them, from C_SpellBook, as Blizzard's Deprecated_SpellBook.lua maps them. Clients that have them are untouched.
+-- C_SpellBook is looked up when called: an unlocker installs its own after this file loads.
+if not base.IsPlayerSpell then
+    br.client.polyfills.IsPlayerSpell = function(spellID)
+        return base.C_SpellBook.IsSpellKnown(spellID, 0) -- Enum.SpellBookSpellBank.Player
+    end
+end
+if not base.IsSpellKnown then
+    br.client.polyfills.IsSpellKnown = function(spellID, isPet)
+        return base.C_SpellBook.IsSpellInSpellBook(spellID, isPet and 1 or 0, false) -- Pet 1, Player 0; no overrides
+    end
+end
