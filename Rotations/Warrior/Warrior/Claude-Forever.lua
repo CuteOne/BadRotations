@@ -435,17 +435,18 @@ actionList.Fury = function()
     end
     -- * Berserker Stance
     if stance ~= homeStance and swapTo(homeStance, "Home") then return true end
+    -- * Whirlwind
+    -- Sim: before Execute in the execute phase too
+    if cast.whirlwind("player") then
+        ui.debug("Casting Whirlwind")
+        return true
+    end
     -- * Execute
     if executePhase then
         if cast.execute(enemy) then
             ui.debug("Casting Execute")
             return true
         end
-    end
-    -- * Whirlwind
-    if cast.whirlwind("player") then
-        ui.debug("Casting Whirlwind")
-        return true
     end
     -- * Cleave
     if aoe and packSize >= 2 and spareRage("cleave") then
