@@ -13,18 +13,11 @@ local function setArrowIcon(button, column, gameIcons)
     icon:SetPoint("CENTER", 0, 0)
     -- DiesalStyle's current paths for the sheet (LibSharedMedia keeps the first path it was given,
     -- from before BR sets the media path)
-    local sheets = br.game.LibStub("DiesalStyle-1.0"):GetMedia("texture", "DiesalGUIcons")
-    if type(sheets) ~= "table" then sheets = { sheets } end
-    local loaded = false
-    for _, sheet in ipairs(sheets) do
+    local sheet = br.game.LibStub("DiesalStyle-1.0"):GetLoadingMedia("texture", "DiesalGUIcons")
+    if sheet then
         icon:SetTexture(sheet)
-        if icon:GetTexture() ~= nil then
-            icon:SetTexCoord(DiesalTools.GetIconCoords(column, 5, 16, 256, 128))
-            loaded = true
-            break
-        end
-    end
-    if not loaded then
+        icon:SetTexCoord(DiesalTools.GetIconCoords(column, 5, 16, 256, 128))
+    else
         icon:SetTexCoord(0, 1, 0, 1)
         for _, file in ipairs(gameIcons) do
             icon:SetTexture(file)

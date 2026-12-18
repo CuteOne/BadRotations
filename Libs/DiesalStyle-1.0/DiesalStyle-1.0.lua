@@ -1172,6 +1172,15 @@ function DiesalStyle:GetMedia(mediaType, name)
   return getMedia(mediaType, name)
 end
 
+-- The first of a media item's paths that loads, nil when none does (BR's Media isn't installed)
+function DiesalStyle:GetLoadingMedia(mediaType, name)
+  local candidates = getMedia(mediaType, name)
+  if type(candidates) == 'string' then candidates = { candidates } end
+  for _, path in ipairs(candidates or {}) do
+    if loads(mediaType, path) then return path end
+  end
+end
+
 function DiesalStyle:AddMedia(mediaType, name, mediaFile)
   addMedia(mediaType, name, mediaFile)
 end

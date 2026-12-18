@@ -97,6 +97,10 @@ function unlockers:loadUnlockerAPI()
         if DiesalStyle.SetMediaPath then
             DiesalStyle:SetMediaPath("Interface\\AddOns\\Media\\", "Interface\\AddOns\\BadRotations\\Libs\\DiesalStyle-1.0\\Media\\")
             DiesalStyle:ReloadMedia()
+            if DiesalStyle.GetLoadingMedia and not DiesalStyle:GetLoadingMedia("texture", "DiesalGUIcons") then
+                br.log:warning("BR's icons and fonts aren't installed: copy BadRotations' \"3rd Party Files\\Media\" folder"
+                    .. " to Interface\\AddOns\\Media in your WoW folder, then /reload.")
+            end
         end
     end
     return unlocked
